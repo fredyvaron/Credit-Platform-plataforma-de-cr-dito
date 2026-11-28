@@ -1,0 +1,65 @@
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.policy-card {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.policy-card-header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.policy-id {
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+}
+
+.policy-card h2 {
+  margin-bottom: 16px;
+  font-size: 1.08rem;
+  line-height: 1.3;
+}
+
+.policy-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.policy-metrics dt {
+  color: var(--ink-muted);
+  font-size: 0.65rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.policy-metrics dd {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.policy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+@media (max-width: 520px) {
+  .policy-metrics {
+    grid-template-columns: 1fr;
+  }
+}

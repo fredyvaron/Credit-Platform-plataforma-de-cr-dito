@@ -1,0 +1,73 @@
+<a class="skip-link" href="#contenido">Saltar al contenido principal</a>
+
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    #drawer
+    class="side"
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="!isMobile()"
+    aria-label="Navegación principal"
+  >
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">CC</span>
+      <span>
+        <strong>Consola de créditos</strong>
+        <small>Gestión y riesgo</small>
+      </span>
+    </div>
+
+    <nav class="nav-list" aria-label="Secciones">
+      @for (item of navItems(); track item.path) {
+        <a
+          mat-button
+          class="nav-link"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          (click)="closeIfMobile()"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+
+    <div class="side-footer">
+      @if (session(); as current) {
+        <span class="side-user">{{ current.username }}</span>
+        <span class="side-role">{{ roleLabel() }}</span>
+        @if (current.officeCode) {
+          <span class="side-office">Oficina {{ current.officeCode }}</span>
+        } @else {
+          <span class="side-office">Sin oficina asignada</span>
+        }
+      }
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="topbar">
+      @if (isMobile()) {
+        <button mat-button type="button" (click)="drawer.toggle()">Menú</button>
+      }
+      <span class="topbar-title">Créditos</span>
+      <span class="spacer"></span>
+      @if (session(); as current) {
+        <span class="topbar-user">
+          <strong>{{ current.username }}</strong>
+          <small>{{ roleLabel() }}</small>
+        </span>
+      }
+      <button mat-button type="button" (click)="logout()">Salir</button>
+    </mat-toolbar>
+
+    @if (auth.isDemo()) {
+      <div class="demo-banner" role="status">
+        <strong>Modo demostración.</strong>
+        Los datos y la sesión son simulados; no se envían operaciones al backend.
+      </div>
+    }
+
+    <main id="contenido" class="content" tabindex="-1">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

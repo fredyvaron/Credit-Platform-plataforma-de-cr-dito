@@ -1,0 +1,196 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-create-organization-profile
+      author: fredy
+      changes:
+        - createTable:
+            tableName: organization_profile
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: legal_name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trade_name
+                  type: VARCHAR(255)
+              - column:
+                  name: nit
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: address
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: municipality
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: department
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone
+                  type: VARCHAR(30)
+              - column:
+                  name: email
+                  type: VARCHAR(255)
+              - column:
+                  name: website
+                  type: VARCHAR(255)
+              - column:
+                  name: updated_by
+                  type: VARCHAR(255)
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - sql:
+            sql: ALTER TABLE organization_profile ADD CONSTRAINT ck_organization_profile_email CHECK (email IS NULL OR email ~ '^[^@]+@[^@]+\.[^@]+$')
+        - sql:
+            sql: ALTER TABLE organization_profile ADD CONSTRAINT ck_organization_profile_updated_at CHECK (updated_at IS NULL OR updated_by IS NOT NULL)
+  - changeSet:
+      id: 003-create-organization-schedule
+      author: fredy
+      changes:
+        - createTable:
+            tableName: organization_schedule
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: organization_profile_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: day_of_week
+                  type: SMALLINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: opening_time
+                  type: TIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: closing_time
+                  type: TIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: organization_schedule
+            baseColumnNames: organization_profile_id
+            referencedTableName: organization_profile
+            referencedColumnNames: id
+            constraintName: fk_organization_schedule_profile
+            onDelete: CASCADE
+        - sql:
+            sql: ALTER TABLE organization_schedule ADD CONSTRAINT uk_organization_schedule_day UNIQUE (organization_profile_id, day_of_week)
+        - sql:
+            sql: ALTER TABLE organization_schedule ADD CONSTRAINT ck_organization_schedule_day CHECK (day_of_week BETWEEN 1 AND 7)
+        - sql:
+            sql: ALTER TABLE organization_schedule ADD CONSTRAINT ck_organization_schedule_hours CHECK (NOT active OR closing_time > opening_time)
+  - changeSet:
+      id: 004-seed-default-organization-profile
+      author: fredy
+      changes:
+        - insert:
+            tableName: organization_profile
+            columns:
+              - column: {name: id, valueNumeric: 1}
+              - column: {name: legal_name, value: "Entidad de Crédito Demo S.A."}
+              - column: {name: trade_name, value: "Crédito Fácil"}
+              - column: {name: nit, value: "900123456-1"}
+              - column: {name: address, value: "Calle 26 # 13-45"}
+              - column: {name: municipality, value: "Bogotá D.C."}
+              - column: {name: department, value: "Cundinamarca"}
+              - column: {name: phone, value: "6015550101"}
+              - column: {name: email, value: "contacto@creditofacil.co"}
+              - column: {name: website, value: "www.creditofacil.co"}
+        - insert:
+            tableName: organization_schedule
+            columns:
+              - column: {name: organization_profile_id, valueNumeric: 1}
+              - column: {name: day_of_week, valueNumeric: 1}
+              - column: {name: opening_time, value: "08:00:00"}
+              - column: {name: closing_time, value: "17:00:00"}
+              - column: {name: active, valueBoolean: true}
+        - insert:
+            tableName: organization_schedule
+            columns:
+              - column: {name: organization_profile_id, valueNumeric: 1}
+              - column: {name: day_of_week, valueNumeric: 2}
+              - column: {name: opening_time, value: "08:00:00"}
+              - column: {name: closing_time, value: "17:00:00"}
+              - column: {name: active, valueBoolean: true}
+        - insert:
+            tableName: organization_schedule
+            columns:
+              - column: {name: organization_profile_id, valueNumeric: 1}
+              - column: {name: day_of_week, valueNumeric: 3}
+              - column: {name: opening_time, value: "08:00:00"}
+              - column: {name: closing_time, value: "17:00:00"}
+              - column: {name: active, valueBoolean: true}
+        - insert:
+            tableName: organization_schedule
+            columns:
+              - column: {name: organization_profile_id, valueNumeric: 1}
+              - column: {name: day_of_week, valueNumeric: 4}
+              - column: {name: opening_time, value: "08:00:00"}
+              - column: {name: closing_time, value: "17:00:00"}
+              - column: {name: active, valueBoolean: true}
+        - insert:
+            tableName: organization_schedule
+            columns:
+              - column: {name: organization_profile_id, valueNumeric: 1}
+              - column: {name: day_of_week, valueNumeric: 5}
+              - column: {name: opening_time, value: "08:00:00"}
+              - column: {name: closing_time, value: "17:00:00"}
+              - column: {name: active, valueBoolean: true}
+        - insert:
+            tableName: organization_schedule
+            columns:
+              - column: {name: organization_profile_id, valueNumeric: 1}
+              - column: {name: day_of_week, valueNumeric: 6}
+              - column: {name: opening_time, value: "09:00:00"}
+              - column: {name: closing_time, value: "13:00:00"}
+              - column: {name: active, valueBoolean: true}
+        - insert:
+            tableName: organization_schedule
+            columns:
+              - column: {name: organization_profile_id, valueNumeric: 1}
+              - column: {name: day_of_week, valueNumeric: 7}
+              - column: {name: opening_time, value: "00:00:00"}
+              - column: {name: closing_time, value: "00:00:00"}
+              - column: {name: active, valueBoolean: false}
+  - changeSet:
+      id: 005-align-organization-schedule-day-type
+      author: fredy
+      changes:
+        - modifyDataType:
+            tableName: organization_schedule
+            columnName: day_of_week
+            newDataType: INTEGER

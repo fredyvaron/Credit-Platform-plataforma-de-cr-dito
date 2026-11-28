@@ -1,0 +1,14 @@
+**/target
+**/.git
+**/.idea
+**/*.iml
+**/.DS_Store
+**/logs
+**/*.log
+**/node_modules
+**/dist
+**/.angular
+**/test-results
+**/playwright-report
+**/.env
+**/.env.local

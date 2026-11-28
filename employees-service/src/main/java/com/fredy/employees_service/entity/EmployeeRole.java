@@ -1,0 +1,15 @@
+package com.fredy.employees_service.entity;
+
+public enum EmployeeRole {
+    CAJERO,
+    GERENTE_RIESGO,
+    ASESOR_COMERCIAL,
+    SUBGERENTE_SUCURSAL,
+    GERENTE_SUCURSAL,
+    DIRECTOR_SUCURSAL,
+    ANALISTA_CREDITO,
+    ANALISTA_RIESGOS,
+    AUDITOR,
+    OFICIAL_CUMPLIMIENTO,
+    ADMINISTRADOR_RRHH
+}

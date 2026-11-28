@@ -1,0 +1,147 @@
+<section class="login-page">
+  <div class="login-intro">
+    <span class="eyebrow">Plataforma de créditos</span>
+    <h1>Decisiones de crédito con trazabilidad y control.</h1>
+    <p>
+      Consulte clientes, solicitudes y evaluaciones de riesgo desde una sola consola. Las
+      operaciones sensibles se autorizan nuevamente en el backend.
+    </p>
+    <ul>
+      <li>Sesión JWT mantenida únicamente en memoria.</li>
+      <li>Permisos visibles según el rol autenticado.</li>
+      <li>Modo demo claramente identificado para recorridos sin backend.</li>
+    </ul>
+  </div>
+
+  <mat-card appearance="outlined" class="login-card">
+    <mat-card-content>
+      <span class="card-kicker">Acceso administrativo</span>
+      <h2>Iniciar sesión</h2>
+      <p class="muted">Use las credenciales asignadas por su entidad.</p>
+
+      @if (expired) {
+        <div class="notice" role="status">
+          La sesión anterior venció o fue invalidada. Ingrese nuevamente.
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Usuario</mat-label>
+          <input
+            matInput
+            formControlName="username"
+            autocomplete="username"
+            maxlength="100"
+            required
+          />
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            <mat-error>Ingrese el usuario.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Contraseña</mat-label>
+          <input
+            matInput
+            [type]="passwordVisible() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="current-password"
+            maxlength="200"
+            required
+          />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            class="password-toggle"
+            [attr.aria-label]="passwordVisible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            [attr.aria-pressed]="passwordVisible()"
+            (click)="togglePasswordVisibility()"
+          >
+            @if (passwordVisible()) {
+              <svg
+                class="password-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m3 3 18 18" />
+                <path d="M10.6 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3.2 4.1" />
+                <path d="M6.2 6.2A18.4 18.4 0 0 0 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1.1" />
+                <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+              </svg>
+            } @else {
+              <svg
+                class="password-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            }
+          </button>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <mat-error>Ingrese la contraseña.</mat-error>
+          }
+        </mat-form-field>
+
+        @if (error()) {
+          <div class="error-box" role="alert">{{ error() }}</div>
+        }
+
+        <button mat-flat-button color="primary" type="submit" class="submit" [disabled]="loading()">
+          @if (loading()) {
+            <mat-spinner diameter="18" aria-label="Validando credenciales" />
+          } @else {
+            Ingresar
+          }
+        </button>
+      </form>
+
+      @if (config.config().demoAvailable) {
+        <div class="demo-section">
+          <div class="section-divider"><span>Recorrido sin backend</span></div>
+          <div class="demo-callout">
+            <strong>Modo demostración</strong>
+            <span>
+              Usa datos simulados y una sesión local no segura. No sirve para autenticación real ni
+              modifica información del sistema.
+            </span>
+          </div>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Rol para la demostración</mat-label>
+            <mat-select [formControl]="demoRole">
+              @for (role of roles; track role) {
+                <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <button mat-stroked-button type="button" class="demo-button" (click)="enterDemo()">
+            Entrar en modo demostración
+          </button>
+        </div>
+      }
+
+      @if (config.loadError(); as configError) {
+        <p class="config-warning" role="status">{{ configError }}</p>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <p class="security-note">
+    No comparta sus credenciales. La consola no almacena contraseñas ni tokens en el navegador.
+  </p>
+</section>

@@ -1,0 +1,38 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: risks-service
+  datasource:
+    url: ${RISKS_DB_URL:jdbc:postgresql://localhost:5436/credit_risks}
+    username: ${RISKS_DB_USER:risks_user}
+    password: ${RISKS_DB_PASSWORD:risks_pass}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:auth-service}
+  services:
+    policies-url: ${POLICIES_SERVICE_URL:http://localhost:8084}
+  internal:
+    token: ${INTERNAL_SERVICE_TOKEN}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{correlationId:-}] [%t] %c{1} - %m%n"

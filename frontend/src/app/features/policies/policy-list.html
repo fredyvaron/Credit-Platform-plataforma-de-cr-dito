@@ -1,0 +1,75 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Política de riesgo</h1>
+      <p>
+        Consulte la política vigente y su historial. Solo el gerente de riesgo puede modificarla;
+        los cambios se aplican a las evaluaciones nuevas.
+      </p>
+    </div>
+    @if (canCreate()) {
+      <div class="page-actions">
+        <a mat-flat-button color="primary" routerLink="/policies/edit">Crear política</a>
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="panel loading-state" role="status">
+      <mat-spinner diameter="30" aria-label="Cargando política" />
+      <span>Cargando política…</span>
+    </div>
+  } @else if (error(); as message) {
+    <div class="panel error-state" role="alert">
+      <strong>No fue posible cargar la política</strong>
+      <span>{{ message }}</span>
+      <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (policy(); as item) {
+    <article class="panel policy-card">
+      <div class="policy-card-header">
+        <span class="status status--active">Vigente</span>
+        <span class="policy-id">Revisión {{ item.revision }}</span>
+      </div>
+      <h2>{{ item.policyName }}</h2>
+      <dl class="policy-metrics">
+        <div>
+          <dt>Score mínimo</dt>
+          <dd>{{ item.minScore }}/100</dd>
+        </div>
+        <div>
+          <dt>Autoaprobación</dt>
+          <dd>{{ formatMoney(item.maxAmountAutoApprove) }}</dd>
+        </div>
+        <div>
+          <dt>Reglas</dt>
+          <dd>{{ item.approvalRules.length }}</dd>
+        </div>
+        <div>
+          <dt>Última actualización</dt>
+          <dd>{{ formatDate(item.updatedAt) }}</dd>
+        </div>
+      </dl>
+      <div class="policy-actions">
+        <a mat-stroked-button routerLink="/policies/history">Ver historial</a>
+        @if (canWrite()) {
+          <a mat-flat-button color="primary" routerLink="/policies/edit">Editar política</a>
+        }
+      </div>
+    </article>
+  } @else {
+    <div class="panel empty-state">
+      <strong>Sin política vigente</strong>
+      <span>
+        @if (canWrite()) {
+          Cree la política inicial para habilitar las evaluaciones de riesgo.
+        } @else {
+          Aún no existe una política configurada.
+        }
+      </span>
+      @if (canWrite()) {
+        <a mat-flat-button color="primary" routerLink="/policies/edit">Crear política</a>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-credit-requests
+      author: fredy
+      changes:
+        - createTable:
+            tableName: credit_requests
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: client_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: requested_amount
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: term_months
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: VARCHAR(255)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_amount CHECK (requested_amount > 0)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_term CHECK (term_months > 0)
+  - include:
+      file: db/changelog/db.changelog-risk.yaml
+  - include:
+      file: db/changelog/db.changelog-approval.yaml
+  - include:
+      file: db/changelog/db.changelog-payment-plan.yaml
+  - include:
+      file: db/changelog/db.changelog-financial-capacity.yaml
+  - include:
+      file: db/changelog/db.changelog-rejection.yaml
+  - include:
+      file: db/changelog/db.changelog-documents-disbursement.yaml

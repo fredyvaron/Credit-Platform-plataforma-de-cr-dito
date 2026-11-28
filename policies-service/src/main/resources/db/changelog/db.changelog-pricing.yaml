@@ -1,0 +1,40 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-add-policy-pricing
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: risk_policies
+            columns:
+              - column:
+                  name: default_amortization_method
+                  type: VARCHAR(20)
+                  defaultValue: FRENCH
+                  constraints:
+                    nullable: false
+              - column:
+                  name: low_risk_annual_rate
+                  type: DECIMAL(7, 4)
+                  defaultValueNumeric: 12
+                  constraints:
+                    nullable: false
+              - column:
+                  name: medium_risk_annual_rate
+                  type: DECIMAL(7, 4)
+                  defaultValueNumeric: 18
+                  constraints:
+                    nullable: false
+              - column:
+                  name: high_risk_annual_rate
+                  type: DECIMAL(7, 4)
+                  defaultValueNumeric: 24
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_amortization_method CHECK (default_amortization_method IN ('FRENCH', 'GERMAN', 'AMERICAN'))
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_low_rate CHECK (low_risk_annual_rate BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_medium_rate CHECK (medium_risk_annual_rate BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_high_rate CHECK (high_risk_annual_rate BETWEEN 0 AND 100)

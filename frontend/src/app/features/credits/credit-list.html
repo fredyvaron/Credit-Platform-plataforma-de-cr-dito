@@ -1,0 +1,145 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Solicitudes de crédito</h1>
+      <p>
+        Consulte el estado del flujo, la evaluación de riesgo y la regla de aprobación aplicable.
+      </p>
+    </div>
+    @if (canCreate()) {
+      <div class="page-actions">
+        <a mat-flat-button color="primary" routerLink="/credits/new">Nueva solicitud</a>
+      </div>
+    }
+  </header>
+
+  <div class="panel">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="wide-filter">
+        <mat-label>Buscar</mat-label>
+        <input
+          matInput
+          type="search"
+          [value]="search()"
+          (input)="onSearch($event)"
+          placeholder="ID, cliente, oficina o creador"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Estado</mat-label>
+        <mat-select [value]="statusFilter()" (selectionChange)="onStatusChange($event.value)">
+          <mat-option value="ALL">Todos los estados</mat-option>
+          @for (status of statuses; track status[0]) {
+            <mat-option [value]="status[0]">{{ status[1] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state" role="status">
+        <mat-spinner diameter="30" aria-label="Cargando solicitudes" />
+        <span>Cargando solicitudes…</span>
+      </div>
+    } @else if (error(); as message) {
+      <div class="error-state" role="alert">
+        <strong>No fue posible cargar las solicitudes</strong>
+        <span>{{ message }}</span>
+        <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+      </div>
+    } @else if (filtered().length === 0) {
+      <div class="empty-state">
+        <strong>Sin resultados</strong>
+        <span>No hay solicitudes que coincidan con los filtros.</span>
+      </div>
+    } @else {
+      <div class="table-shell desktop-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Cliente</th>
+              <th scope="col">Monto</th>
+              <th scope="col">Plazo</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Riesgo</th>
+              <th scope="col">Oficina</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (credit of paged(); track credit.id) {
+              <tr>
+                <td class="numeric">#{{ credit.id }}</td>
+                <td>
+                  <span class="cell-title">{{ clientName(credit.clientId) }}</span>
+                  <span class="cell-subtitle">Cliente {{ credit.clientId }}</span>
+                </td>
+                <td class="numeric">{{ formatMoney(credit.requestedAmount) }}</td>
+                <td class="numeric">{{ credit.termMonths }} meses</td>
+                <td>
+                  <span [class]="statusClass(credit.status)">
+                    {{ statusLabels[credit.status] }}
+                  </span>
+                </td>
+                <td>{{ riskSummary(credit) }}</td>
+                <td>{{ credit.officeCode }}</td>
+                <td>
+                  <a
+                    mat-button
+                    [routerLink]="['/credits', credit.id]"
+                    [attr.aria-label]="'Ver solicitud ' + credit.id"
+                  >
+                    Ver
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mobile-list">
+        @for (credit of paged(); track credit.id) {
+          <article class="mobile-card">
+            <div class="mobile-card-header">
+              <div>
+                <strong>#{{ credit.id }} · {{ clientName(credit.clientId) }}</strong>
+                <span class="cell-subtitle">{{ credit.termMonths }} meses</span>
+              </div>
+              <span [class]="statusClass(credit.status)">
+                {{ statusLabels[credit.status] }}
+              </span>
+            </div>
+            <dl class="mobile-meta">
+              <div>
+                <dt>Monto</dt>
+                <dd>{{ formatMoney(credit.requestedAmount) }}</dd>
+              </div>
+              <div>
+                <dt>Riesgo</dt>
+                <dd>{{ riskSummary(credit) }}</dd>
+              </div>
+              <div>
+                <dt>Oficina</dt>
+                <dd>{{ credit.officeCode }}</dd>
+              </div>
+            </dl>
+            <a mat-stroked-button [routerLink]="['/credits', credit.id]">Ver detalle</a>
+          </article>
+        }
+      </div>
+
+      <mat-paginator
+        [length]="filtered().length"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[5, 10, 25]"
+        showFirstLastButtons
+        aria-label="Paginación de solicitudes"
+        (page)="onPage($event)"
+      />
+    }
+  </div>
+</section>

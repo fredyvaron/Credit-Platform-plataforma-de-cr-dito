@@ -1,0 +1,23 @@
+# Local environment files; keep the example configuration versioned.
+.env
+.env.local
+!.env.example
+
+# Java / Maven build output
+**/target/
+*.class
+
+# Node.js and Angular dependencies/build caches
+**/node_modules/
+**/dist/
+**/.angular/
+
+# Test and coverage output
+**/playwright-report/
+**/test-results/
+**/coverage/
+
+# Logs and local OS files
+*.log
+npm-debug.log*
+.DS_Store

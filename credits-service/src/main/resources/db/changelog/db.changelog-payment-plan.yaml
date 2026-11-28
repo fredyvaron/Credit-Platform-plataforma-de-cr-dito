@@ -1,0 +1,104 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-add-payment-plan
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: credit_requests
+            columns:
+              - column:
+                  name: amortization_method
+                  type: VARCHAR(20)
+              - column:
+                  name: annual_interest_rate
+                  type: DECIMAL(7, 4)
+              - column:
+                  name: total_interest
+                  type: DECIMAL(19, 2)
+              - column:
+                  name: total_payable
+                  type: DECIMAL(19, 2)
+              - column:
+                  name: first_due_date
+                  type: DATE
+              - column:
+                  name: final_due_date
+                  type: DATE
+              - column:
+                  name: plan_frozen_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - createTable:
+            tableName: credit_installments
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: credit_request_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: installment_number
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: due_date
+                  type: DATE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: opening_balance
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: principal
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: interest
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: closing_balance
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: credit_installments
+            columnNames: credit_request_id, installment_number
+            constraintName: uk_credit_installments_number
+        - addForeignKeyConstraint:
+            baseTableName: credit_installments
+            baseColumnNames: credit_request_id
+            referencedTableName: credit_requests
+            referencedColumnNames: id
+            constraintName: fk_credit_installments_credit
+            onDelete: CASCADE
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_amortization_method CHECK (amortization_method IS NULL OR amortization_method IN ('FRENCH', 'GERMAN', 'AMERICAN'))
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_annual_rate CHECK (annual_interest_rate IS NULL OR annual_interest_rate BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_total_interest CHECK (total_interest IS NULL OR total_interest >= 0)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_total_payable CHECK (total_payable IS NULL OR total_payable > 0)
+        - sql:
+            sql: ALTER TABLE credit_installments ADD CONSTRAINT ck_credit_installments_number CHECK (installment_number > 0)
+        - sql:
+            sql: ALTER TABLE credit_installments ADD CONSTRAINT ck_credit_installments_amounts CHECK (opening_balance >= 0 AND principal >= 0 AND interest >= 0 AND closing_balance >= 0 AND total = principal + interest)
+        - sql:
+            sql: ALTER TABLE credit_installments ADD CONSTRAINT ck_credit_installments_balance CHECK (closing_balance = opening_balance - principal)

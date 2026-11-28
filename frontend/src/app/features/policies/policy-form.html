@@ -1,0 +1,409 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <a mat-button routerLink="/policies" class="back-link">Volver a políticas</a>
+      <h1>{{ isNew() ? 'Crear política vigente' : 'Editar política vigente' }}</h1>
+      <p>
+        Los cambios se aplican a las evaluaciones nuevas; los créditos existentes conservan su
+        snapshot.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="panel loading-state" role="status">
+      <mat-spinner diameter="30" aria-label="Cargando política" />
+      <span>Cargando política…</span>
+    </div>
+  } @else if (loadError(); as message) {
+    <div class="panel error-state" role="alert">
+      <strong>No fue posible cargar la política</strong>
+      <span>{{ message }}</span>
+      <a mat-stroked-button routerLink="/policies">Volver al listado</a>
+    </div>
+  } @else {
+    <form class="panel policy-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (formError(); as message) {
+        <div class="error-state" role="alert">
+          <strong>No se guardó la política</strong>
+          <span>{{ message }}</span>
+        </div>
+      }
+
+      <h2 class="panel-title">Umbrales generales</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Nombre de la política</mat-label>
+          <input matInput formControlName="policyName" maxlength="255" required />
+          @if (form.controls.policyName.touched && form.controls.policyName.invalid) {
+            <mat-error>Ingrese un nombre de hasta 255 caracteres.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Score mínimo</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="100"
+            step="1"
+            formControlName="minScore"
+            required
+          />
+          @if (form.controls.minScore.touched && form.controls.minScore.invalid) {
+            <mat-error>Debe estar entre 0 y 100.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Monto máximo de autoaprobación</mat-label>
+          <input
+            matInput
+            type="text"
+            inputmode="decimal"
+            appCopAmount
+            formControlName="maxAmountAutoApprove"
+            required
+          />
+          <mat-hint>Formato COP con dos decimales.</mat-hint>
+          @if (
+            form.controls.maxAmountAutoApprove.touched && form.controls.maxAmountAutoApprove.invalid
+          ) {
+            <mat-error>Ingrese un monto mayor o igual a cero.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Score mínimo de riesgo bajo</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="100"
+            step="1"
+            formControlName="lowRiskMinScore"
+            required
+          />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Score mínimo de riesgo medio</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="100"
+            step="1"
+            formControlName="mediumRiskMinScore"
+            required
+          />
+        </mat-form-field>
+
+        <div class="full financial-divider">
+          <h2 class="panel-title">Condiciones financieras</h2>
+          <p class="panel-subtitle">
+            La tasa se aplica según el nivel de riesgo del cliente. El método puede reemplazarse al
+            crear una solicitud.
+          </p>
+        </div>
+
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Método de amortización por defecto</mat-label>
+          <mat-select formControlName="defaultAmortizationMethod" required>
+            @for (method of amortizationMethods; track method) {
+              <mat-option [value]="method">{{ amortizationMethodLabels[method] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Tasa anual riesgo bajo (%)</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="100"
+            step="0.01"
+            formControlName="lowRiskAnnualRate"
+            required
+          />
+          @if (form.controls.lowRiskAnnualRate.touched && form.controls.lowRiskAnnualRate.invalid) {
+            <mat-error>Debe estar entre 0 y 100.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Tasa anual riesgo medio (%)</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="100"
+            step="0.01"
+            formControlName="mediumRiskAnnualRate"
+            required
+          />
+          @if (
+            form.controls.mediumRiskAnnualRate.touched && form.controls.mediumRiskAnnualRate.invalid
+          ) {
+            <mat-error>Debe estar entre 0 y 100.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Tasa anual riesgo alto (%)</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="100"
+            step="0.01"
+            formControlName="highRiskAnnualRate"
+            required
+          />
+          @if (
+            form.controls.highRiskAnnualRate.touched && form.controls.highRiskAnnualRate.invalid
+          ) {
+            <mat-error>Debe estar entre 0 y 100.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Ingreso mensual mínimo (COP)</mat-label>
+          <input
+            matInput
+            type="text"
+            inputmode="decimal"
+            appCopAmount
+            formControlName="minimumMonthlyIncome"
+            required
+          />
+          <mat-hint>Se compara con el ingreso total verificable del solicitante.</mat-hint>
+          @if (
+            form.controls.minimumMonthlyIncome.touched && form.controls.minimumMonthlyIncome.invalid
+          ) {
+            <mat-error>Debe ser mayor que cero.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>RCI máximo (%)</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="decimal"
+            min="0.01"
+            max="100"
+            step="0.01"
+            formControlName="maxPaymentToIncomeRatio"
+            required
+          />
+          <mat-hint>Cuota mensual / ingreso mensual total.</mat-hint>
+          @if (
+            form.controls.maxPaymentToIncomeRatio.touched &&
+            form.controls.maxPaymentToIncomeRatio.invalid
+          ) {
+            <mat-error>Debe estar entre 0.01 y 100.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>DTI máximo (%)</mat-label>
+          <input
+            matInput
+            type="number"
+            inputmode="decimal"
+            min="0.01"
+            max="100"
+            step="0.01"
+            formControlName="maxDebtToIncomeRatio"
+            required
+          />
+          <mat-hint>Incluye la cuota nueva y las obligaciones declaradas.</mat-hint>
+          @if (
+            form.controls.maxDebtToIncomeRatio.touched && form.controls.maxDebtToIncomeRatio.invalid
+          ) {
+            <mat-error>Debe estar entre 0.01 y 100.</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="full checkbox-row">
+          <mat-checkbox formControlName="requireCodebtorBelowMinimumIncome">
+            Exigir codeudor cuando el ingreso no alcance el mínimo
+          </mat-checkbox>
+          <span class="muted">
+            El codeudor se evalúa con sus propios ingresos, obligaciones y consentimiento.
+          </span>
+        </div>
+      </div>
+
+      @if (form.hasError('thresholds')) {
+        <div class="warning-banner" role="alert">
+          Los umbrales deben cumplir: riesgo bajo ≥ riesgo medio ≥ score mínimo.
+        </div>
+      }
+
+      <div class="rules-header">
+        <div>
+          <h2 class="panel-title">Reglas de aprobación</h2>
+          <p class="panel-subtitle">
+            Se requiere al menos una regla. La prioridad más alta gana cuando varias reglas
+            coinciden.
+          </p>
+        </div>
+        <button mat-stroked-button type="button" (click)="addRule()">Agregar regla</button>
+      </div>
+
+      <div formArrayName="approvalRules" class="rules-list">
+        @for (rule of rules.controls; track rule; let i = $index) {
+          <fieldset class="rule-card" [formGroupName]="i">
+            <legend>Regla {{ i + 1 }}</legend>
+
+            <div class="rule-card-header">
+              <span class="muted">Condiciones y rol de aprobación</span>
+              <button
+                mat-button
+                color="warn"
+                type="button"
+                (click)="removeRule(i)"
+                [attr.aria-label]="'Quitar regla ' + (i + 1)"
+              >
+                Quitar
+              </button>
+            </div>
+
+            <div class="rule-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Monto mínimo</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  inputmode="decimal"
+                  appCopAmount
+                  formControlName="minAmount"
+                  required
+                />
+                @if (rule.controls.minAmount.touched && rule.controls.minAmount.invalid) {
+                  <mat-error>Ingrese un monto válido.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Monto máximo</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  inputmode="decimal"
+                  appCopAmount
+                  formControlName="maxAmount"
+                />
+                <mat-hint>Vacío significa sin límite.</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Código de oficina</mat-label>
+                <input matInput formControlName="officeCode" maxlength="50" />
+                <mat-hint>Vacío aplica a todas.</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Riesgo de oficina</mat-label>
+                <mat-select formControlName="officeRiskLevel">
+                  <mat-option [value]="null">Cualquiera</mat-option>
+                  @for (level of riskLevels; track level) {
+                    <mat-option [value]="level">{{ level }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Riesgo del cliente</mat-label>
+                <mat-select formControlName="clientRiskLevel">
+                  <mat-option [value]="null">Cualquiera</mat-option>
+                  @for (level of riskLevels; track level) {
+                    <mat-option [value]="level">{{ level }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Rol requerido</mat-label>
+                <mat-select formControlName="requiredRole" required>
+                  @for (role of roles; track role) {
+                    <mat-option [value]="role">{{ role }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Prioridad</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  step="1"
+                  formControlName="priority"
+                  required
+                />
+              </mat-form-field>
+            </div>
+
+            <div class="rule-flags">
+              <mat-checkbox formControlName="officeScoped">
+                Exigir la misma oficina del solicitante
+              </mat-checkbox>
+              <mat-checkbox formControlName="active">Regla activa</mat-checkbox>
+            </div>
+
+            @if (rule.hasError('amountRange')) {
+              <p class="field-error" role="alert">
+                El monto máximo debe ser mayor o igual al mínimo.
+              </p>
+            }
+          </fieldset>
+        }
+      </div>
+
+      @if (rules.length === 0) {
+        <div class="empty-state">
+          <strong>Sin reglas</strong>
+          <span>Agregue al menos una regla antes de guardar.</span>
+        </div>
+      }
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Motivo del cambio</mat-label>
+        <textarea
+          matInput
+          formControlName="changeReason"
+          rows="3"
+          maxlength="1000"
+          required
+        ></textarea>
+        <mat-hint>Obligatorio. Queda registrado en el historial de auditoría.</mat-hint>
+        @if (form.controls.changeReason.touched && form.controls.changeReason.invalid) {
+          <mat-error>Ingrese un motivo de hasta 1000 caracteres.</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="form-actions">
+        <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+          @if (saving()) {
+            <mat-spinner diameter="18" aria-label="Guardando política" />
+          } @else {
+            {{ isNew() ? 'Crear política vigente' : 'Guardar cambios' }}
+          }
+        </button>
+        <a mat-button routerLink="/policies">Cancelar</a>
+      </div>
+    </form>
+  }
+</section>

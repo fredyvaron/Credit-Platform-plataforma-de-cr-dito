@@ -1,0 +1,116 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-clients
+      author: fredy
+      changes:
+        - createTable:
+            tableName: clients
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: document_number
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: full_name
+                  type: VARCHAR(255)
+              - column:
+                  name: email
+                  type: VARCHAR(255)
+              - column:
+                  name: phone
+                  type: VARCHAR(255)
+              - column:
+                  name: segment
+                  type: VARCHAR(255)
+        - addUniqueConstraint:
+            tableName: clients
+            columnNames: document_number
+            constraintName: uk_clients_document_number
+
+  - changeSet:
+      id: 002-add-office
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: clients
+            columns:
+              - column:
+                  name: office_id
+                  type: BIGINT
+
+  - changeSet:
+      id: 003-client-segment-audit
+      author: copilot
+      changes:
+        - update:
+            tableName: clients
+            columns:
+              - column:
+                  name: segment
+                  value: STANDARD
+            where: segment IS NULL OR trim(segment) = ''
+        - addNotNullConstraint:
+            tableName: clients
+            columnName: segment
+            columnDataType: VARCHAR(255)
+            defaultNullValue: STANDARD
+        - createTable:
+            tableName: client_segment_audit
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: client_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: previous_segment
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: new_segment
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: changed_by
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reason
+                  type: VARCHAR(1000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: changed_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: client_segment_audit
+            baseColumnNames: client_id
+            referencedTableName: clients
+            referencedColumnNames: id
+            constraintName: fk_client_segment_audit_client
+        - createIndex:
+            tableName: client_segment_audit
+            indexName: ix_client_segment_audit_client
+            columns:
+              - column:
+                  name: client_id

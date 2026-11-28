@@ -1,0 +1,53 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-risk-evaluations
+      author: fredy
+      changes:
+        - createTable:
+            tableName: risk_evaluations
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: credit_request_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: score
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: result
+                  type: VARCHAR(255)
+              - column:
+                  name: analyst_name
+                  type: VARCHAR(255)
+        - sql:
+            sql: ALTER TABLE risk_evaluations ADD CONSTRAINT ck_risk_evaluations_score CHECK (score BETWEEN 0 AND 100)
+
+  - changeSet:
+      id: 002-add-risk-level
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: risk_evaluations
+            columns:
+              - column:
+                  name: risk_level
+                  type: VARCHAR(20)
+              - column:
+                  name: evaluation_key
+                  type: VARCHAR(100)
+        - addUniqueConstraint:
+            tableName: risk_evaluations
+            columnNames: evaluation_key
+            constraintName: uk_risk_evaluations_key
+        - sql:
+            sql: ALTER TABLE risk_evaluations ADD CONSTRAINT ck_risk_evaluations_level CHECK (risk_level IS NULL OR risk_level IN ('LOW', 'MEDIUM', 'HIGH'))

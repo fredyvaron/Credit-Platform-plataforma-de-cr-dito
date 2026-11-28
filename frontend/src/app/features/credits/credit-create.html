@@ -1,0 +1,333 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Nueva solicitud</h1>
+      <p>La evaluación de riesgo y la regla de aprobación se resuelven en el backend.</p>
+    </div>
+    <div class="page-actions">
+      <a mat-stroked-button routerLink="/credits">Volver a solicitudes</a>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="panel loading-state" role="status">
+      <mat-spinner diameter="30" aria-label="Cargando clientes y oficinas" />
+      <span>Cargando clientes y oficinas…</span>
+    </div>
+  } @else if (loadError(); as message) {
+    <div class="panel error-state" role="alert">
+      <strong>No fue posible preparar el formulario</strong>
+      <span>{{ message }}</span>
+      <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="create-layout">
+      <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <h2 class="panel-title">Datos de la solicitud</h2>
+        <p class="panel-subtitle">Todos los campos son obligatorios.</p>
+
+        <div class="form-grid">
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Cliente</mat-label>
+            <mat-select formControlName="clientId" required>
+              @for (client of clients(); track client.id) {
+                <mat-option [value]="client.id">
+                  {{ client.fullName }} · {{ client.documentNumber }}
+                </mat-option>
+              }
+            </mat-select>
+            @if (form.controls.clientId.touched && form.controls.clientId.invalid) {
+              <mat-error>Seleccione un cliente.</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Monto solicitado</mat-label>
+            <input
+              matInput
+              type="text"
+              inputmode="decimal"
+              appCopAmount
+              formControlName="requestedAmount"
+              required
+            />
+            @if (form.controls.requestedAmount.touched && form.controls.requestedAmount.invalid) {
+              <mat-error>Ingrese un monto mayor que cero.</mat-error>
+            }
+            <mat-hint>Formato COP con dos decimales.</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Método de amortización</mat-label>
+            <mat-select formControlName="amortizationMethod">
+              <mat-option [value]="null">Usar el método predeterminado</mat-option>
+              @for (method of amortizationMethods; track method) {
+                <mat-option [value]="method">{{ amortizationMethodLabels[method] }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>
+              La tasa se calcula según el nivel de riesgo; no se ingresa en la solicitud.
+            </mat-hint>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Plazo en meses</mat-label>
+            <input
+              matInput
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="120"
+              step="1"
+              formControlName="termMonths"
+              required
+            />
+            @if (form.controls.termMonths.touched && form.controls.termMonths.invalid) {
+              <mat-error>El plazo debe estar entre 1 y 120 meses.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <h3 class="form-section-title">Capacidad de pago</h3>
+        <p class="form-section-subtitle">
+          El backend compara la cuota máxima del plan con los ingresos y obligaciones, aplicando los
+          umbrales vigentes.
+        </p>
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Ingreso mensual del solicitante</mat-label>
+            <input
+              matInput
+              type="text"
+              inputmode="decimal"
+              appCopAmount
+              formControlName="monthlyIncome"
+              required
+            />
+            @if (form.controls.monthlyIncome.touched && form.controls.monthlyIncome.invalid) {
+              <mat-error>Ingrese un ingreso mensual mayor que cero.</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Otras obligaciones mensuales</mat-label>
+            <input
+              matInput
+              type="text"
+              inputmode="decimal"
+              appCopAmount
+              formControlName="otherMonthlyObligations"
+              required
+            />
+            @if (
+              form.controls.otherMonthlyObligations.touched &&
+              form.controls.otherMonthlyObligations.invalid
+            ) {
+              <mat-error>Las obligaciones no pueden ser negativas.</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Referencia del soporte de ingresos</mat-label>
+            <input
+              matInput
+              formControlName="incomeProofReference"
+              maxlength="255"
+              placeholder="Ej. expediente/2026/ingresos-cliente.pdf"
+              required
+            />
+            <mat-hint>
+              Después de crear la solicitud, cargue el archivo desde el detalle de la solicitud.
+            </mat-hint>
+            @if (
+              form.controls.incomeProofReference.touched &&
+              form.controls.incomeProofReference.invalid
+            ) {
+              <mat-error>Ingrese una referencia de hasta 255 caracteres.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <h3 class="form-section-title">Cumplimiento</h3>
+        <div class="checkbox-grid">
+          <mat-checkbox formControlName="pep">
+            El solicitante es persona expuesta políticamente (PEP)
+          </mat-checkbox>
+          <mat-checkbox formControlName="foreignTaxResident">
+            El solicitante es residente fiscal o declara cuentas en el exterior
+          </mat-checkbox>
+        </div>
+        <div class="info-banner">
+          Una respuesta afirmativa no rechaza la solicitud: activa revisión de cumplimiento y
+          bloquea la aprobación hasta que exista dictamen del oficial de cumplimiento.
+        </div>
+
+        <h3 class="form-section-title">Codeudor</h3>
+        <p class="form-section-subtitle">
+          Si la capacidad del solicitante no alcanza, la solicitud quedará pendiente de codeudor.
+          Puede registrarlo ahora o completarlo después.
+        </p>
+        <mat-checkbox formControlName="useCoDebtor">
+          Registrar codeudor en esta solicitud
+        </mat-checkbox>
+
+        @if (form.controls.useCoDebtor.value) {
+          <div class="co-debtor-fields">
+            <div class="form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Nombre completo del codeudor</mat-label>
+                <input matInput formControlName="coDebtorFullName" maxlength="150" required />
+                @if (
+                  form.controls.coDebtorFullName.touched && form.controls.coDebtorFullName.invalid
+                ) {
+                  <mat-error>Ingrese el nombre del codeudor.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Documento del codeudor</mat-label>
+                <input matInput formControlName="coDebtorDocumentNumber" maxlength="50" required />
+                @if (
+                  form.controls.coDebtorDocumentNumber.touched &&
+                  form.controls.coDebtorDocumentNumber.invalid
+                ) {
+                  <mat-error>Ingrese el documento del codeudor.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Ingreso mensual del codeudor</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  inputmode="decimal"
+                  appCopAmount
+                  formControlName="coDebtorMonthlyIncome"
+                  required
+                />
+                @if (
+                  form.controls.coDebtorMonthlyIncome.touched &&
+                  form.controls.coDebtorMonthlyIncome.invalid
+                ) {
+                  <mat-error>Ingrese un ingreso mayor que cero.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Obligaciones del codeudor</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  inputmode="decimal"
+                  appCopAmount
+                  formControlName="coDebtorOtherMonthlyObligations"
+                  required
+                />
+                @if (
+                  form.controls.coDebtorOtherMonthlyObligations.touched &&
+                  form.controls.coDebtorOtherMonthlyObligations.invalid
+                ) {
+                  <mat-error>Las obligaciones no pueden ser negativas.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>Soporte de ingresos del codeudor</mat-label>
+                <input
+                  matInput
+                  formControlName="coDebtorIncomeProofReference"
+                  maxlength="255"
+                  required
+                />
+                @if (
+                  form.controls.coDebtorIncomeProofReference.touched &&
+                  form.controls.coDebtorIncomeProofReference.invalid
+                ) {
+                  <mat-error>Ingrese una referencia de hasta 255 caracteres.</mat-error>
+                }
+              </mat-form-field>
+            </div>
+
+            <div class="checkbox-grid">
+              <mat-checkbox formControlName="coDebtorConsent">
+                El codeudor autoriza su evaluación
+              </mat-checkbox>
+              <mat-checkbox formControlName="coDebtorPep"> El codeudor es PEP </mat-checkbox>
+              <mat-checkbox formControlName="coDebtorForeignTaxResident">
+                El codeudor es residente fiscal o declara cuentas en el exterior
+              </mat-checkbox>
+            </div>
+            @if (form.controls.coDebtorConsent.touched && form.controls.coDebtorConsent.invalid) {
+              <p class="field-error">El consentimiento del codeudor es obligatorio.</p>
+            }
+          </div>
+        }
+
+        <p class="amount-preview">
+          Monto que se enviará:
+          <strong>{{ amountPreview() }}</strong>
+        </p>
+
+        @if (submitError(); as message) {
+          <div class="error-state" role="alert">
+            <strong>No se pudo crear la solicitud</strong>
+            <span>{{ message }}</span>
+            <span class="muted">
+              Si el mensaje indica PENDING_RISK, la solicitud pudo haber sido creada. Revise el
+              listado antes de volver a intentar.
+            </span>
+          </div>
+        }
+
+        <div class="form-actions">
+          <button mat-flat-button color="primary" type="submit" [disabled]="submitting()">
+            @if (submitting()) {
+              <mat-spinner diameter="18" aria-label="Creando solicitud" />
+            } @else {
+              Crear y evaluar
+            }
+          </button>
+          <a mat-button routerLink="/credits">Cancelar</a>
+        </div>
+      </form>
+
+      <aside class="panel context-panel" aria-live="polite">
+        <h2 class="panel-title">Contexto del cliente</h2>
+        @if (selectedClient(); as client) {
+          <dl>
+            <div class="detail-item">
+              <dt>Cliente</dt>
+              <dd>{{ client.fullName }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Documento</dt>
+              <dd>{{ client.documentNumber }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Segmento</dt>
+              <dd>{{ client.segment || 'Sin segmento' }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Oficina</dt>
+              <dd>
+                @if (selectedOffice(); as office) {
+                  {{ office.name }} · {{ office.code }}
+                } @else {
+                  Oficina {{ client.officeId }}
+                }
+              </dd>
+            </div>
+          </dl>
+        } @else {
+          <p class="empty-state">
+            Seleccione un cliente para revisar su segmento y oficina antes de crear la solicitud.
+          </p>
+        }
+        <div class="info-banner">
+          El backend calcula el score y el resultado de riesgo. Si el servicio de riesgo no
+          responde, la solicitud puede quedar en PENDING_RISK.
+        </div>
+      </aside>
+    </div>
+  }
+</section>

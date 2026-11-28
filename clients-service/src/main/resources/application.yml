@@ -1,0 +1,36 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: clients-service
+  datasource:
+    url: ${CLIENTS_DB_URL:jdbc:postgresql://localhost:5433/credit_clients}
+    username: ${CLIENTS_DB_USER:clients_user}
+    password: ${CLIENTS_DB_PASSWORD:clients_pass}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:auth-service}
+  services:
+    offices-url: ${OFFICES_SERVICE_URL:http://localhost:8087}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{correlationId:-}] [%t] %c{1} - %m%n"

@@ -1,0 +1,648 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <a mat-button routerLink="/credits" class="back-link">Volver a solicitudes</a>
+      @if (credit(); as item) {
+        <h1>Solicitud #{{ item.id }}</h1>
+        <div class="header-meta">
+          <span [class]="statusClass(item.status)">{{ statusLabels[item.status] }}</span>
+          <span>{{ clientName() }}</span>
+          <span>{{ formatMoney(item.requestedAmount) }}</span>
+        </div>
+      } @else {
+        <h1>Solicitud de crédito</h1>
+      }
+    </div>
+
+    @if (credit(); as item) {
+      <div class="page-actions">
+        @if (actions().retry) {
+          <button mat-stroked-button type="button" [disabled]="busy()" (click)="retry()">
+            Reintentar riesgo
+          </button>
+        }
+        @if (actions().approve) {
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="busy()"
+            (click)="approve()"
+          >
+            Aprobar
+          </button>
+        }
+        @if (actions().reject) {
+          <button
+            mat-stroked-button
+            color="warn"
+            type="button"
+            [disabled]="busy()"
+            (click)="reject()"
+          >
+            Rechazar
+          </button>
+        }
+        @if (actions().disburse) {
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="busy()"
+            (click)="disburse()"
+          >
+            Desembolsar
+          </button>
+        }
+        @if (actions().coDebtor) {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="busy()"
+            (click)="openCoDebtorDialog()"
+          >
+            Registrar codeudor
+          </button>
+        }
+        @if (actions().compliance) {
+          <button
+            mat-stroked-button
+            color="primary"
+            type="button"
+            [disabled]="busy()"
+            (click)="openComplianceDialog()"
+          >
+            Dictamen de cumplimiento
+          </button>
+        }
+        @if (actions().approvalReceipt) {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="downloading()"
+            (click)="downloadApprovalReceipt()"
+          >
+            {{ downloading() ? 'Generando…' : 'Comprobante de aprobación' }}
+          </button>
+        }
+        @if (actions().disbursementReceipt) {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="downloading()"
+            (click)="downloadDisbursementReceipt()"
+          >
+            {{ downloading() ? 'Generando…' : 'Comprobante de desembolso' }}
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (credit(); as item) {
+    @if (item.status === 'REJECTED' && item.rejectionReason) {
+      <section class="panel rejection-summary" aria-label="Auditoría del rechazo">
+        <h2>Motivo del rechazo</h2>
+        <p>{{ item.rejectionReason }}</p>
+        <small>
+          Rechazada por {{ item.rejectedBy ?? '—' }} · {{ formatDate(item.rejectedAt) }}
+        </small>
+      </section>
+    }
+  }
+
+  @if (loading()) {
+    <div class="panel loading-state" role="status">
+      <mat-spinner diameter="30" aria-label="Cargando solicitud" />
+      <span>Cargando solicitud…</span>
+    </div>
+  } @else if (error(); as message) {
+    <div class="panel error-state" role="alert">
+      <strong>No fue posible cargar la solicitud</strong>
+      <span>{{ message }}</span>
+      <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (credit(); as item) {
+    @if (actionError(); as message) {
+      <div class="panel error-state" role="alert">
+        <strong>La acción no se completó</strong>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <div class="detail-layout">
+      <section class="panel">
+        <h2 class="panel-title">Resumen de la solicitud</h2>
+        <p class="panel-subtitle">Datos registrados y contexto de la operación.</p>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Cliente</dt>
+            <dd>
+              <a [routerLink]="['/clients', item.clientId]">{{ clientName() }}</a>
+              <span class="cell-subtitle">ID {{ item.clientId }}</span>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Monto solicitado</dt>
+            <dd class="amount">{{ formatMoney(item.requestedAmount) }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Plazo</dt>
+            <dd>{{ item.termMonths }} meses</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Oficina</dt>
+            <dd>{{ item.officeCode }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Creada por</dt>
+            <dd>{{ item.createdBy }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Estado actual</dt>
+            <dd>
+              <span [class]="statusClass(item.status)">{{ statusLabels[item.status] }}</span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Evaluación de riesgo</h2>
+        <p class="panel-subtitle">Información calculada por el servicio de riesgos.</p>
+        @if (item.riskScore === null) {
+          <div class="warning-banner">
+            La solicitud aún no tiene una evaluación aplicada. Use “Reintentar riesgo” si está en
+            estado PENDING_RISK y su rol lo permite.
+          </div>
+        } @else {
+          <dl>
+            <div class="risk-score">
+              <strong>{{ item.riskScore }}</strong>
+              <span>de 100</span>
+            </div>
+            <div class="detail-item">
+              <dt>Resultado</dt>
+              <dd>{{ riskResultLabels[item.riskResult ?? ''] ?? item.riskResult ?? '—' }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Nivel del cliente</dt>
+              <dd [class]="riskLevelClass()">
+                {{ riskLevelLabels[item.clientRiskLevel ?? 'MEDIUM'] ?? '—' }}
+              </dd>
+            </div>
+            <div class="detail-item">
+              <dt>Nivel de la oficina</dt>
+              <dd>{{ riskLevelLabels[item.officeRiskLevel ?? 'MEDIUM'] ?? '—' }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Evaluación</dt>
+              <dd>{{ item.riskEvaluationId ?? '—' }}</dd>
+            </div>
+          </dl>
+        }
+      </section>
+
+      <section class="panel full-width">
+        <h2 class="panel-title">Condiciones financieras y plan de pagos</h2>
+        <p class="panel-subtitle">
+          La tasa se calcula según el nivel de riesgo. El cronograma se congela al aprobar.
+        </p>
+        @if (!item.amortizationMethod) {
+          <div class="warning-banner">
+            Esta solicitud no tiene condiciones financieras. Puede ser anterior al cálculo de
+            cronogramas o haber sido rechazada por riesgo; no se rellenan retroactivamente.
+          </div>
+        } @else {
+          @if (item.planFrozenAt) {
+            <div class="info-banner">
+              Plan congelado el {{ formatDate(item.planFrozenAt) }}. Las cuotas ya no cambian.
+            </div>
+          } @else {
+            <div class="warning-banner">
+              Previsualización del cronograma. Se recalcula con la fecha de aprobación y queda
+              congelado.
+            </div>
+          }
+
+          <dl class="detail-grid financial-summary">
+            <div class="detail-item">
+              <dt>Método</dt>
+              <dd>
+                {{ amortizationMethodLabels[item.amortizationMethod] ?? item.amortizationMethod }}
+              </dd>
+            </div>
+            <div class="detail-item">
+              <dt>Tasa anual</dt>
+              <dd>{{ item.annualInterestRate ?? '—' }}%</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Total intereses</dt>
+              <dd>{{ formatMoney(item.totalInterest) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Total pagadero</dt>
+              <dd class="amount">{{ formatMoney(item.totalPayable) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Primer pago</dt>
+              <dd>{{ formatCalendarDate(item.firstDueDate) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Último pago</dt>
+              <dd>{{ formatCalendarDate(item.finalDueDate) }}</dd>
+            </div>
+          </dl>
+
+          @if (item.installments.length === 0) {
+            <div class="warning-banner">La solicitud no tiene cuotas persistidas.</div>
+          } @else {
+            <div class="table-shell desktop-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Cuota</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Saldo inicial</th>
+                    <th scope="col">Capital</th>
+                    <th scope="col">Interés</th>
+                    <th scope="col">Total</th>
+                    <th scope="col">Saldo final</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (installment of item.installments; track installment.installmentNumber) {
+                    <tr>
+                      <td class="numeric">{{ installment.installmentNumber }}</td>
+                      <td>{{ formatCalendarDate(installment.dueDate) }}</td>
+                      <td class="numeric">{{ formatMoney(installment.openingBalance) }}</td>
+                      <td class="numeric">{{ formatMoney(installment.principal) }}</td>
+                      <td class="numeric">{{ formatMoney(installment.interest) }}</td>
+                      <td class="numeric">{{ formatMoney(installment.total) }}</td>
+                      <td class="numeric">{{ formatMoney(installment.closingBalance) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="mobile-list">
+              @for (installment of item.installments; track installment.installmentNumber) {
+                <article class="mobile-card">
+                  <div class="mobile-card-header">
+                    <div>
+                      <strong>Cuota {{ installment.installmentNumber }}</strong>
+                      <span class="cell-subtitle">
+                        {{ formatCalendarDate(installment.dueDate) }}
+                      </span>
+                    </div>
+                    <strong>{{ formatMoney(installment.total) }}</strong>
+                  </div>
+                  <dl class="mobile-meta">
+                    <div>
+                      <dt>Capital</dt>
+                      <dd>{{ formatMoney(installment.principal) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Interés</dt>
+                      <dd>{{ formatMoney(installment.interest) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Saldo final</dt>
+                      <dd>{{ formatMoney(installment.closingBalance) }}</dd>
+                    </div>
+                  </dl>
+                </article>
+              }
+            </div>
+          }
+        }
+      </section>
+
+      <section class="panel full-width">
+        <h2 class="panel-title">Capacidad de pago y cumplimiento</h2>
+        <p class="panel-subtitle">
+          Datos declarados y resultados calculados por el servicio de créditos, usando los umbrales
+          vigentes en el momento de la evaluación.
+        </p>
+
+        <h3 class="subsection-title">Capacidad de pago</h3>
+        @if (!item.financialDecision) {
+          <div class="warning-banner">
+            Esta solicitud no tiene evaluación de capacidad de pago. Puede ser anterior a la fase 2
+            o haber sido rechazada por riesgo; los resultados no se recalculan desde la consola.
+          </div>
+        } @else {
+          <dl class="detail-grid">
+            <div class="detail-item">
+              <dt>Dictamen financiero</dt>
+              <dd>{{ financialDecisionLabels[item.financialDecision] }}</dd>
+              @if (item.financialEvaluationReason) {
+                <span class="cell-subtitle">{{ item.financialEvaluationReason }}</span>
+              }
+            </div>
+            <div class="detail-item">
+              <dt>Ingreso mensual del solicitante</dt>
+              <dd>{{ moneyOrMissing(item.monthlyIncome) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Otras obligaciones mensuales</dt>
+              <dd>{{ formatMoney(item.otherMonthlyObligations) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Soporte de ingresos</dt>
+              <dd>{{ item.incomeProofReference ?? 'No registrado' }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Cuota evaluada</dt>
+              <dd>{{ moneyOrMissing(item.monthlyPayment) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>RCI — cuota sobre ingreso</dt>
+              <dd>{{ ratioOrMissing(item.paymentToIncomeRatio) }}</dd>
+              @if (canReadPolicies()) {
+                <span class="cell-subtitle">
+                  Máximo aplicado:
+                  {{ ratioOrMissing(item.policyMaxPaymentToIncomeRatio, 'No disponible') }}
+                </span>
+              }
+            </div>
+            <div class="detail-item">
+              <dt>DTI — cuota y obligaciones sobre ingreso</dt>
+              <dd>{{ ratioOrMissing(item.debtToIncomeRatio) }}</dd>
+              @if (canReadPolicies()) {
+                <span class="cell-subtitle">
+                  Máximo aplicado:
+                  {{ ratioOrMissing(item.policyMaxDebtToIncomeRatio, 'No disponible') }}
+                </span>
+              }
+            </div>
+            @if (canReadPolicies()) {
+              <div class="detail-item">
+                <dt>Ingreso mínimo requerido</dt>
+                <dd>{{ moneyOrMissing(item.policyMinimumMonthlyIncome, 'No disponible') }}</dd>
+                <span class="cell-subtitle">
+                  {{
+                    item.policyRequireCodebtorBelowMinimumIncome
+                      ? 'Por debajo de este valor se requiere codeudor.'
+                      : 'No exige codeudor por ingreso mínimo.'
+                  }}
+                </span>
+              </div>
+            }
+          </dl>
+        }
+
+        <h3 class="subsection-title">Codeudor</h3>
+        @if (item.coDebtor; as coDebtor) {
+          <dl class="detail-grid">
+            <div class="detail-item">
+              <dt>Nombre</dt>
+              <dd>{{ coDebtor.fullName }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Documento</dt>
+              <dd>{{ coDebtor.documentNumber }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Ingreso mensual</dt>
+              <dd>{{ formatMoney(coDebtor.monthlyIncome) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Otras obligaciones mensuales</dt>
+              <dd>{{ formatMoney(coDebtor.otherMonthlyObligations) }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Soporte de ingresos</dt>
+              <dd>{{ coDebtor.incomeProofReference || 'No registrado' }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Consentimiento</dt>
+              <dd>{{ coDebtor.consent ? 'Registrado' : 'No registrado' }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>PEP</dt>
+              <dd>{{ coDebtor.pep ? 'Sí' : 'No' }}</dd>
+            </div>
+            <div class="detail-item">
+              <dt>Residente fiscal</dt>
+              <dd>{{ coDebtor.foreignTaxResident ? 'Sí' : 'No' }}</dd>
+            </div>
+          </dl>
+        } @else {
+          <div class="warning-banner">
+            No hay codeudor registrado. Su ingreso y obligaciones se suman a los del solicitante
+            cuando se registra.
+          </div>
+        }
+        @if (item.status === 'PENDING_CO_DEBTOR' && !actions().coDebtor) {
+          <div class="info-banner">
+            El registro del codeudor está habilitado para el asesor comercial que creó la solicitud
+            y para el analista de crédito. Su rol no puede registrarlo.
+          </div>
+        }
+
+        <h3 class="subsection-title">Cumplimiento</h3>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Revisión requerida</dt>
+            <dd>{{ item.complianceRequired ? 'Sí' : 'No' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Estado</dt>
+            <dd>{{ complianceStatusLabels[item.complianceStatus] }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Solicitante PEP</dt>
+            <dd>{{ item.applicantPep ? 'Sí' : 'No' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Solicitante residente fiscal</dt>
+            <dd>{{ item.applicantForeignTaxResident ? 'Sí' : 'No' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Revisado por</dt>
+            <dd>{{ item.complianceReviewedBy ?? 'Sin dictamen registrado' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Fecha del dictamen</dt>
+            <dd>{{ formatDate(item.complianceReviewedAt) }}</dd>
+          </div>
+        </dl>
+        @if (item.complianceNotes) {
+          <p class="compliance-notes"><strong>Observaciones:</strong> {{ item.complianceNotes }}</p>
+        }
+        @if (item.complianceRequired && item.complianceStatus === 'PENDING') {
+          <div class="info-banner">
+            Estar marcado como PEP o residente fiscal no rechaza la solicitud: queda pendiente del
+            dictamen del oficial de cumplimiento, quien sí puede emitirlo.
+          </div>
+          @if (!actions().compliance) {
+            <div class="warning-banner">
+              El dictamen de cumplimiento está habilitado únicamente para el oficial de
+              cumplimiento.
+            </div>
+          }
+        }
+      </section>
+
+      <section class="panel full-width">
+        <h2 class="panel-title">Regla y decisión de aprobación</h2>
+        <p class="panel-subtitle">
+          La regla se resuelve con monto, oficina, riesgo del cliente y riesgo de la oficina.
+        </p>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Rol requerido</dt>
+            <dd>
+              {{
+                requiredRoleLabels[item.requiredApprovalRole ?? ''] ??
+                  item.requiredApprovalRole ??
+                  'Sin regla resuelta'
+              }}
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Alcance de oficina</dt>
+            <dd>{{ item.approvalOfficeScoped ? 'Sí, ' + item.officeCode : 'No' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Aprobada por</dt>
+            <dd>{{ item.approvedBy ?? 'Sin aprobación registrada' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Fecha de aprobación</dt>
+            <dd>{{ formatDate(item.approvedAt) }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Anulación de regla</dt>
+            <dd>{{ item.overrideApplied ? 'Sí' : 'No' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Motivo de anulación</dt>
+            <dd>{{ item.approvalReason ?? '—' }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="panel full-width">
+        <h2 class="panel-title">Soportes de ingresos</h2>
+        <p class="panel-subtitle">
+          Archivos PDF, JPG, JPEG o PNG de máximo 5 MB. Se almacenan de forma privada y solo se
+          descargan con sesión autenticada.
+        </p>
+        <div class="document-upload">
+          <label>
+            Tipo de soporte
+            <select [value]="documentType()" (change)="setDocumentType($event)">
+              <option value="INCOME_PROOF">Ingresos del solicitante</option>
+              <option value="CO_DEBTOR_INCOME_PROOF">Ingresos del codeudor</option>
+            </select>
+          </label>
+          <label>
+            Archivo
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              (change)="setSelectedFile($event)"
+            />
+          </label>
+          @if (selectedFile(); as selected) {
+            <span class="selected-file">{{ selected.name }}</span>
+          }
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="!selectedFile() || uploadingDocument() || documentsLoading()"
+            (click)="uploadDocument()"
+          >
+            {{ uploadingDocument() ? 'Cargando…' : 'Cargar soporte' }}
+          </button>
+        </div>
+        @if (documentError()) {
+          <p class="warning-banner" role="alert">{{ documentError() }}</p>
+        }
+        @if (documentsLoading()) {
+          <p role="status">Cargando soportes…</p>
+        } @else if (!documentError() && documents().length === 0) {
+          <p class="panel-subtitle">No hay archivos cargados.</p>
+        } @else {
+          <ul class="document-list">
+            @for (document of documents(); track document.id) {
+              <li>
+                <div>
+                  <strong>{{ document.originalFilename }}</strong>
+                  <span>
+                    {{
+                      document.type === 'INCOME_PROOF'
+                        ? 'Soporte del solicitante'
+                        : 'Soporte del codeudor'
+                    }}
+                    · {{ document.sizeBytes }} bytes · {{ formatDate(document.uploadedAt) }}
+                  </span>
+                </div>
+                <button mat-stroked-button type="button" (click)="downloadDocument(document)">
+                  Descargar
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      @if (actions().disburse) {
+        <section class="panel full-width">
+          <h2 class="panel-title">Datos del desembolso (opcionales)</h2>
+          <p class="panel-subtitle">
+            Se registran únicamente los datos capturados. El número de cuenta se cifra al persistir
+            y solo se muestra enmascarado.
+          </p>
+          <div class="disbursement-fields">
+            <label>
+              Banco
+              <input maxlength="120" [value]="bankName()" (input)="setBankName($event)" />
+            </label>
+            <label>
+              Tipo de cuenta
+              <select [value]="accountType() ?? ''" (change)="setAccountType($event)">
+                <option value="">No registrado</option>
+                <option value="SAVINGS">Ahorros</option>
+                <option value="CHECKING">Corriente</option>
+                <option value="OTHER">Otro</option>
+              </select>
+            </label>
+            <label>
+              Número de cuenta
+              <input
+                inputmode="numeric"
+                maxlength="34"
+                autocomplete="off"
+                [value]="accountNumber()"
+                (input)="setAccountNumber($event)"
+              />
+            </label>
+            <label>
+              Referencia de transacción
+              <input
+                maxlength="255"
+                [value]="transactionReference()"
+                (input)="setTransactionReference($event)"
+              />
+            </label>
+            <label>
+              Monto neto desembolsado (COP)
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                [value]="netAmount()"
+                (input)="setNetAmount($event)"
+              />
+            </label>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,132 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Datos de la entidad</h1>
+      <p>Administre la información institucional y los horarios de atención.</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="panel loading-state" role="status">
+      <mat-spinner diameter="30" aria-label="Cargando datos de la entidad" />
+      <span>Cargando datos de la entidad…</span>
+    </div>
+  } @else if (loadError(); as message) {
+    <div class="panel error-state" role="alert">
+      <strong>No fue posible cargar los datos de la entidad</strong>
+      <span>{{ message }}</span>
+    </div>
+  } @else {
+    <form class="panel profile-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (formError(); as message) {
+        <div class="error-state" role="alert">
+          <strong>No se guardaron los datos de la entidad</strong>
+          <span>{{ message }}</span>
+        </div>
+      }
+
+      <h2 class="panel-title">Información institucional</h2>
+      <div class="form-grid">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Razón social</mat-label>
+          <input matInput formControlName="legalName" maxlength="255" required />
+          @if (form.controls.legalName.touched && form.controls.legalName.invalid) {
+            <mat-error>Ingrese una razón social válida.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Nombre comercial</mat-label>
+          <input matInput formControlName="tradeName" maxlength="255" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>NIT</mat-label>
+          <input matInput formControlName="nit" maxlength="30" required />
+          @if (form.controls.nit.touched && form.controls.nit.invalid) {
+            <mat-error
+              >Use entre 6 y 10 dígitos y, opcionalmente, dígito de verificación.</mat-error
+            >
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Dirección</mat-label>
+          <input matInput formControlName="address" maxlength="255" required />
+          @if (form.controls.address.touched && form.controls.address.invalid) {
+            <mat-error>Ingrese una dirección.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Municipio</mat-label>
+          <input matInput formControlName="municipality" maxlength="120" required />
+          @if (form.controls.municipality.touched && form.controls.municipality.invalid) {
+            <mat-error>Ingrese un municipio.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Departamento</mat-label>
+          <input matInput formControlName="department" maxlength="120" required />
+          @if (form.controls.department.touched && form.controls.department.invalid) {
+            <mat-error>Ingrese un departamento.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Teléfono</mat-label>
+          <input matInput type="tel" formControlName="phone" maxlength="30" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Correo electrónico</mat-label>
+          <input matInput type="email" formControlName="email" maxlength="255" />
+          @if (form.controls.email.touched && form.controls.email.hasError('email')) {
+            <mat-error>Ingrese un correo electrónico válido.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Sitio web</mat-label>
+          <input matInput formControlName="website" maxlength="255" />
+        </mat-form-field>
+      </div>
+
+      <div class="section-divider">
+        <h2 class="panel-title">Horarios de atención</h2>
+        <p class="panel-subtitle">Los días inactivos no requieren un rango de atención válido.</p>
+      </div>
+
+      <div class="schedule-list" formArrayName="schedules">
+        @for (
+          schedule of schedules.controls;
+          track schedule.controls.dayOfWeek.value;
+          let i = $index
+        ) {
+          <fieldset class="schedule-row" [formGroupName]="i">
+            <legend>{{ dayOfWeekLabels[schedule.controls.dayOfWeek.value] }}</legend>
+            <mat-checkbox formControlName="active">Atiende este día</mat-checkbox>
+            <mat-form-field appearance="outline">
+              <mat-label>Apertura</mat-label>
+              <input matInput type="time" formControlName="openingTime" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Cierre</mat-label>
+              <input matInput type="time" formControlName="closingTime" />
+            </mat-form-field>
+            @if (schedule.hasError('invalidHours') && schedule.touched) {
+              <p class="field-error">La hora de cierre debe ser posterior a la apertura.</p>
+            }
+          </fieldset>
+        }
+      </div>
+
+      <div class="button-row">
+        <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

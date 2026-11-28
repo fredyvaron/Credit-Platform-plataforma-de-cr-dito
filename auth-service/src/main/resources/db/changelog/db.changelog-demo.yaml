@@ -1,0 +1,83 @@
+databaseChangeLog:
+  - changeSet:
+      id: 100-demo-users
+      author: fredy
+      context: demo
+      changes:
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: riesgo}
+              - column: {name: password_hash, value: "$2y$12$.1lycgOYmUdFiTB3UIOYN.ZPEda1oWGqVGWTydbe5VlQ.Uj8.2Rny"}
+              - column: {name: role, value: GERENTE_RIESGO}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: analista}
+              - column: {name: password_hash, value: "$2y$12$9U7mDwh3n8wAlbbQI.DF..eUobD/wB.wwVgtP5HyZ3szGZGMAWl66"}
+              - column: {name: role, value: ANALISTA_RIESGOS}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: asesor}
+              - column: {name: password_hash, value: "$2y$12$7CdnaT1V/FuobTcBdnxlbOCRGOAz54s2WPiEoL4Sz3QGmbVXECOh2"}
+              - column: {name: role, value: ASESOR_COMERCIAL}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: cajero}
+              - column: {name: password_hash, value: "$2y$12$cGeeOho6e1eulcFgKp7atesoZ/HlYRvIAvXBa6ceccx9qScP577W2"}
+              - column: {name: role, value: CAJERO}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: analista_credito}
+              - column: {name: password_hash, value: "$2y$12$eDQNsmb7Uhm.lT1V6hwQPO6qtxctRHBDi8BTvQwEUfLrifRbF26K."}
+              - column: {name: role, value: ANALISTA_CREDITO}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: subgerente}
+              - column: {name: password_hash, value: "$2y$12$CnbIS3gme2cMCbS.yFhH6.ffMD3evXhgQTQQKuE82zMb2V7KueNrm"}
+              - column: {name: role, value: SUBGERENTE_SUCURSAL}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: gerente}
+              - column: {name: password_hash, value: "$2y$12$ADhXtFHFjxETPa4FDSNlUOfkcVwGSabLjpEuG4nFItIYMf10C/pUG"}
+              - column: {name: role, value: GERENTE_SUCURSAL}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: director}
+              - column: {name: password_hash, value: "$2y$12$VrvimNQ4oSJvq5U5CzSGJecL5PIpRe1wCPJU/Ybj5Mf8GjNKWxNXC"}
+              - column: {name: role, value: DIRECTOR_SUCURSAL}
+
+  - changeSet:
+      id: 101-demo-office-codes
+      author: fredy
+      context: demo
+      changes:
+        - update:
+            tableName: app_users
+            where: username IN ('asesor', 'cajero', 'subgerente', 'gerente', 'director')
+            columns:
+              - column: {name: office_code, value: "CENTRAL"}
+
+  - changeSet:
+      id: 102-demo-oversight-users
+      author: fredy
+      context: demo
+      changes:
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: auditor}
+              - column: {name: password_hash, value: "$2y$12$ADhXtFHFjxETPa4FDSNlUOfkcVwGSabLjpEuG4nFItIYMf10C/pUG"}
+              - column: {name: role, value: AUDITOR}
+        - insert:
+            tableName: app_users
+            columns:
+              - column: {name: username, value: cumplimiento}
+              - column: {name: password_hash, value: "$2y$12$ADhXtFHFjxETPa4FDSNlUOfkcVwGSabLjpEuG4nFItIYMf10C/pUG"}
+              - column: {name: role, value: OFICIAL_CUMPLIMIENTO}

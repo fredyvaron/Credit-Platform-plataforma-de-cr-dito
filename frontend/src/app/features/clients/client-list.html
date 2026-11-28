@@ -1,0 +1,130 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Clientes</h1>
+      <p>Consulte la cartera registrada y cree clientes cuando su rol lo permita.</p>
+    </div>
+    @if (canCreate()) {
+      <div class="page-actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="loading() || offices().length === 0"
+          (click)="openCreate()"
+        >
+          Nuevo cliente
+        </button>
+      </div>
+    }
+  </header>
+
+  <div class="panel">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="wide-filter">
+        <mat-label>Buscar cliente</mat-label>
+        <input
+          matInput
+          type="search"
+          [value]="search()"
+          (input)="onSearch($event)"
+          placeholder="Documento, nombre, correo o segmento"
+        />
+      </mat-form-field>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state" role="status">
+        <mat-spinner diameter="30" aria-label="Cargando clientes" />
+        <span>Cargando clientes…</span>
+      </div>
+    } @else if (error(); as message) {
+      <div class="error-state" role="alert">
+        <strong>No fue posible cargar los clientes</strong>
+        <span>{{ message }}</span>
+        <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+      </div>
+    } @else if (filtered().length === 0) {
+      <div class="empty-state">
+        <strong>Sin clientes</strong>
+        <span>No hay coincidencias para la búsqueda actual.</span>
+      </div>
+    } @else {
+      <div class="table-shell desktop-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Documento</th>
+              <th scope="col">Cliente</th>
+              <th scope="col">Segmento</th>
+              <th scope="col">Oficina</th>
+              <th scope="col">Contacto</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (client of paged(); track client.id) {
+              <tr>
+                <td class="numeric">{{ client.documentNumber }}</td>
+                <td>
+                  <span class="cell-title">{{ client.fullName }}</span>
+                  <span class="cell-subtitle">ID {{ client.id }}</span>
+                </td>
+                <td>{{ client.segment || '—' }}</td>
+                <td>{{ officeName(client.officeId) }}</td>
+                <td>
+                  <span>{{ client.phone || '—' }}</span>
+                  <span class="cell-subtitle">{{ client.email || 'Sin correo' }}</span>
+                </td>
+                <td>
+                  <a
+                    mat-button
+                    [routerLink]="['/clients', client.id]"
+                    [attr.aria-label]="'Ver cliente ' + client.fullName"
+                  >
+                    Ver
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mobile-list">
+        @for (client of paged(); track client.id) {
+          <article class="mobile-card">
+            <div class="mobile-card-header">
+              <div>
+                <strong>{{ client.fullName }}</strong>
+                <span class="cell-subtitle">{{ client.documentNumber }}</span>
+              </div>
+              <span class="status">{{ client.segment || 'Sin segmento' }}</span>
+            </div>
+            <dl class="mobile-meta">
+              <div>
+                <dt>Oficina</dt>
+                <dd>{{ officeName(client.officeId) }}</dd>
+              </div>
+              <div>
+                <dt>Teléfono</dt>
+                <dd>{{ client.phone || '—' }}</dd>
+              </div>
+            </dl>
+            <a mat-stroked-button [routerLink]="['/clients', client.id]">Ver detalle</a>
+          </article>
+        }
+      </div>
+
+      <mat-paginator
+        [length]="filtered().length"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[5, 10, 25]"
+        showFirstLastButtons
+        aria-label="Paginación de clientes"
+        (page)="onPage($event)"
+      />
+    }
+  </div>
+</section>

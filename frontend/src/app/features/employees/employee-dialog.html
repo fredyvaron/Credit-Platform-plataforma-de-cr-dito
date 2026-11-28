@@ -1,0 +1,69 @@
+<h2 mat-dialog-title>{{ data.employee ? 'Editar empleado' : 'Nuevo empleado' }}</h2>
+<mat-dialog-content>
+  <p class="intro">
+    Esta ficha no crea credenciales de acceso. GERENTE_RIESGO y ADMINISTRADOR_RRHH se asignan por un
+    proceso privilegiado.
+  </p>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="form-grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Número de documento</mat-label>
+        <input matInput formControlName="documentNumber" maxlength="255" required />
+        @if (form.controls.documentNumber.touched && form.controls.documentNumber.invalid) {
+          <mat-error>Ingrese el documento.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Nombre completo</mat-label>
+        <input matInput formControlName="fullName" maxlength="255" required />
+        @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+          <mat-error>Ingrese el nombre.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Rol</mat-label>
+        <mat-select
+          formControlName="role"
+          required
+          [disabled]="!!data.employee && !editableRoles.includes(data.employee.role)"
+        >
+          @for (role of roleOptions(); track role) {
+            <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Sucursal</mat-label>
+        <input matInput formControlName="branchName" maxlength="255" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Oficina</mat-label>
+        <mat-select formControlName="officeId" required>
+          @for (office of data.offices; track office.id) {
+            <mat-option [value]="office.id">{{ office.code }} · {{ office.name }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.officeId.touched && form.controls.officeId.invalid) {
+          <mat-error>Seleccione una oficina.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    @if (error(); as message) {
+      <div class="dialog-error" role="alert">{{ message }}</div>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="dialog.close()">Cancelar</button>
+  <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="submit()">
+    @if (saving()) {
+      <mat-spinner diameter="18" aria-label="Guardando empleado" />
+    } @else {
+      Guardar
+    }
+  </button>
+</mat-dialog-actions>

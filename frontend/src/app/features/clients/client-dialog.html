@@ -1,0 +1,72 @@
+<h2 mat-dialog-title>Nuevo cliente</h2>
+<mat-dialog-content>
+  <p class="intro">
+    El cliente se asociará a una oficina existente. El documento debe ser único según las reglas del
+    backend.
+  </p>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="form-grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Número de documento</mat-label>
+        <input matInput formControlName="documentNumber" maxlength="255" required />
+        @if (form.controls.documentNumber.touched && form.controls.documentNumber.invalid) {
+          <mat-error>Ingrese el documento.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Nombre completo</mat-label>
+        <input matInput formControlName="fullName" maxlength="255" required />
+        @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+          <mat-error>Ingrese el nombre.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Correo electrónico</mat-label>
+        <input matInput type="email" formControlName="email" maxlength="255" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <mat-error>Ingrese un correo válido.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Teléfono</mat-label>
+        <input matInput formControlName="phone" maxlength="30" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Segmento inicial</mat-label>
+        <input matInput value="STANDARD" readonly />
+        <mat-hint>GERENTE_RIESGO podrá clasificarlo después.</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Oficina</mat-label>
+        <mat-select formControlName="officeId" required>
+          @for (office of data.offices; track office.id) {
+            <mat-option [value]="office.id"> {{ office.code }} · {{ office.name }} </mat-option>
+          }
+        </mat-select>
+        @if (form.controls.officeId.touched && form.controls.officeId.invalid) {
+          <mat-error>Seleccione una oficina.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    @if (error(); as message) {
+      <div class="dialog-error" role="alert">{{ message }}</div>
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="dialog.close()">Cancelar</button>
+  <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="submit()">
+    @if (saving()) {
+      <mat-spinner diameter="18" aria-label="Guardando cliente" />
+    } @else {
+      Crear cliente
+    }
+  </button>
+</mat-dialog-actions>

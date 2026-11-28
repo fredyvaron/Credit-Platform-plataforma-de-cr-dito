@@ -1,0 +1,48 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-risk-policies
+      author: fredy
+      changes:
+        - createTable:
+            tableName: risk_policies
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: policy_name
+                  type: VARCHAR(255)
+              - column:
+                  name: min_score
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_amount_auto_approve
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_min_score CHECK (min_score BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_max_amount CHECK (max_amount_auto_approve >= 0)
+  - include:
+      file: db/changelog/db.changelog-rules.yaml
+  - include:
+      file: db/changelog/db.changelog-single-active.yaml
+  - include:
+      file: db/changelog/db.changelog-pricing.yaml
+  - include:
+      file: db/changelog/db.changelog-versioning.yaml
+  - include:
+      file: db/changelog/db.changelog-current-policy.yaml

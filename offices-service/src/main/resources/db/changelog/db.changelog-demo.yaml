@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 100-demo-offices
+      author: fredy
+      context: demo
+      changes:
+        - insert:
+            tableName: offices
+            columns:
+              - column: {name: code, value: CENTRAL}
+              - column: {name: name, value: "Oficina Central"}
+              - column: {name: address, value: "Calle 1 # 1-01"}
+              - column: {name: phone, value: "6010000001"}
+              - column: {name: municipality, value: "Bogota"}
+              - column: {name: department, value: "Cundinamarca"}
+              - column: {name: dane_code, value: "11001"}
+              - column: {name: manager_name, value: "Gerente Central"}
+              - column: {name: risk_level, value: "MEDIUM"}
+        - insert:
+            tableName: offices
+            columns:
+              - column: {name: code, value: NORTE}
+              - column: {name: name, value: "Oficina Norte"}
+              - column: {name: address, value: "Carrera 2 # 2-02"}
+              - column: {name: phone, value: "6010000002"}
+              - column: {name: municipality, value: "Medellin"}
+              - column: {name: department, value: "Antioquia"}
+              - column: {name: dane_code, value: "05001"}
+              - column: {name: manager_name, value: "Gerente Norte"}
+              - column: {name: risk_level, value: "HIGH"}

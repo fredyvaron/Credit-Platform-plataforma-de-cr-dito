@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-single-active-policy
+      author: fredy
+      changes:
+        - sql:
+            sql: |
+              UPDATE risk_policies
+              SET active = FALSE
+              WHERE active = TRUE
+                AND id <> (
+                  SELECT id
+                  FROM risk_policies
+                  WHERE active = TRUE
+                  ORDER BY id DESC
+                  LIMIT 1
+                )
+        - sql:
+            sql: CREATE UNIQUE INDEX uk_risk_policies_single_active ON risk_policies (active) WHERE active = TRUE

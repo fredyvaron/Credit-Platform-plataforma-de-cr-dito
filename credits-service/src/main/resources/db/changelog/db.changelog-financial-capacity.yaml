@@ -1,0 +1,145 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-add-financial-capacity-and-compliance
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: credit_requests
+            columns:
+              - column:
+                  name: monthly_income
+                  type: DECIMAL(19, 2)
+              - column:
+                  name: other_monthly_obligations
+                  type: DECIMAL(19, 2)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: income_proof_reference
+                  type: VARCHAR(255)
+              - column:
+                  name: applicant_pep
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: applicant_foreign_tax_resident
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: co_debtor_used
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: co_debtor_full_name
+                  type: VARCHAR(150)
+              - column:
+                  name: co_debtor_document_number
+                  type: VARCHAR(50)
+              - column:
+                  name: co_debtor_monthly_income
+                  type: DECIMAL(19, 2)
+              - column:
+                  name: co_debtor_other_monthly_obligations
+                  type: DECIMAL(19, 2)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: co_debtor_income_proof_reference
+                  type: VARCHAR(255)
+              - column:
+                  name: co_debtor_consent
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: co_debtor_pep
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: co_debtor_foreign_tax_resident
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: monthly_payment
+                  type: DECIMAL(19, 2)
+              - column:
+                  name: payment_to_income_ratio
+                  type: DECIMAL(7, 2)
+              - column:
+                  name: debt_to_income_ratio
+                  type: DECIMAL(7, 2)
+              - column:
+                  name: financial_decision
+                  type: VARCHAR(30)
+              - column:
+                  name: financial_evaluation_reason
+                  type: VARCHAR(1000)
+              - column:
+                  name: policy_minimum_monthly_income
+                  type: DECIMAL(19, 2)
+              - column:
+                  name: policy_max_payment_to_income_ratio
+                  type: DECIMAL(7, 2)
+              - column:
+                  name: policy_max_debt_to_income_ratio
+                  type: DECIMAL(7, 2)
+              - column:
+                  name: policy_require_codebtor_below_minimum_income
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: compliance_required
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: compliance_status
+                  type: VARCHAR(30)
+                  defaultValue: NOT_REQUIRED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: compliance_reviewed_by
+                  type: VARCHAR(100)
+              - column:
+                  name: compliance_reviewed_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: compliance_notes
+                  type: VARCHAR(1000)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_monthly_income CHECK (monthly_income IS NULL OR monthly_income > 0)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_other_obligations CHECK (other_monthly_obligations >= 0)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_co_debtor_income CHECK (co_debtor_monthly_income IS NULL OR co_debtor_monthly_income > 0)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_co_debtor_obligations CHECK (co_debtor_other_monthly_obligations >= 0)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_rci CHECK (payment_to_income_ratio IS NULL OR payment_to_income_ratio BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_dti CHECK (debt_to_income_ratio IS NULL OR debt_to_income_ratio BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_financial_decision CHECK (financial_decision IS NULL OR financial_decision IN ('PASS', 'CO_DEBTOR_REQUIRED', 'FAILED'))
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_policy_rci CHECK (policy_max_payment_to_income_ratio IS NULL OR policy_max_payment_to_income_ratio BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_policy_dti CHECK (policy_max_debt_to_income_ratio IS NULL OR policy_max_debt_to_income_ratio BETWEEN 0 AND 100)
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_compliance_status CHECK (compliance_status IN ('NOT_REQUIRED', 'PENDING', 'APPROVED', 'REJECTED'))

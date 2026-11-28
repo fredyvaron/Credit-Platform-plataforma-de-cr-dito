@@ -1,0 +1,146 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-add-policy-versioning
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: risk_policies
+            columns:
+              - column:
+                  name: status
+                  type: VARCHAR(30)
+                  defaultValue: DRAFT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: INTEGER
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: parent_policy_id
+                  type: BIGINT
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+              - column:
+                  name: updated_by
+                  type: VARCHAR(100)
+              - column:
+                  name: submitted_by
+                  type: VARCHAR(100)
+              - column:
+                  name: submitted_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: approved_by
+                  type: VARCHAR(100)
+              - column:
+                  name: approved_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: retired_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: change_reason
+                  type: VARCHAR(1000)
+              - column:
+                  name: minimum_monthly_income
+                  type: DECIMAL(19, 2)
+                  defaultValueNumeric: 1750905
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_payment_to_income_ratio
+                  type: DECIMAL(5, 2)
+                  defaultValueNumeric: 30
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_debt_to_income_ratio
+                  type: DECIMAL(5, 2)
+                  defaultValueNumeric: 40
+                  constraints:
+                    nullable: false
+              - column:
+                  name: require_codebtor_below_minimum_income
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: |
+              UPDATE risk_policies
+              SET status = CASE WHEN active THEN 'ACTIVE' ELSE 'RETIRED' END
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT fk_risk_policies_parent FOREIGN KEY (parent_policy_id) REFERENCES risk_policies(id) ON DELETE SET NULL
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_status CHECK (status IN ('DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'RETIRED', 'REJECTED'))
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_version CHECK (version > 0)
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_minimum_income CHECK (minimum_monthly_income > 0)
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_payment_ratio CHECK (max_payment_to_income_ratio > 0 AND max_payment_to_income_ratio <= 100)
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_debt_ratio CHECK (max_debt_to_income_ratio > 0 AND max_debt_to_income_ratio <= 100)
+        - createTable:
+            tableName: policy_audit_events
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: policy_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: action
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: actor
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: previous_status
+                  type: VARCHAR(30)
+              - column:
+                  name: new_status
+                  type: VARCHAR(30)
+              - column:
+                  name: reason
+                  type: VARCHAR(1000)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: policy_audit_events
+            baseColumnNames: policy_id
+            referencedTableName: risk_policies
+            referencedColumnNames: id
+            constraintName: fk_policy_audit_policy
+            onDelete: CASCADE
+        - createIndex:
+            tableName: policy_audit_events
+            indexName: idx_policy_audit_policy_created
+            columns:
+              - column:
+                  name: policy_id
+              - column:
+                  name: created_at

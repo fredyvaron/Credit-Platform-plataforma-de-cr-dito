@@ -1,0 +1,92 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-add-approval-rules
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: risk_policies
+            columns:
+              - column:
+                  name: low_risk_min_score
+                  type: INTEGER
+                  defaultValueNumeric: 80
+                  constraints:
+                    nullable: false
+              - column:
+                  name: medium_risk_min_score
+                  type: INTEGER
+                  defaultValueNumeric: 60
+                  constraints:
+                    nullable: false
+        - createTable:
+            tableName: policy_approval_rules
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: policy_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: min_amount
+                  type: DECIMAL(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_amount
+                  type: DECIMAL(19, 2)
+              - column:
+                  name: office_code
+                  type: VARCHAR(50)
+              - column:
+                  name: office_risk_level
+                  type: VARCHAR(20)
+              - column:
+                  name: client_risk_level
+                  type: VARCHAR(20)
+              - column:
+                  name: required_role
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: office_scoped
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: priority
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: policy_approval_rules
+            baseColumnNames: policy_id
+            referencedTableName: risk_policies
+            referencedColumnNames: id
+            constraintName: fk_policy_approval_rules_policy
+            onDelete: CASCADE
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_thresholds CHECK (min_score <= medium_risk_min_score AND medium_risk_min_score <= low_risk_min_score AND low_risk_min_score <= 100)
+        - sql:
+            sql: ALTER TABLE policy_approval_rules ADD CONSTRAINT ck_approval_rules_amount CHECK (min_amount >= 0 AND (max_amount IS NULL OR max_amount >= min_amount))
+        - sql:
+            sql: ALTER TABLE policy_approval_rules ADD CONSTRAINT ck_approval_rules_office_risk CHECK (office_risk_level IS NULL OR office_risk_level IN ('LOW', 'MEDIUM', 'HIGH'))
+        - sql:
+            sql: ALTER TABLE policy_approval_rules ADD CONSTRAINT ck_approval_rules_client_risk CHECK (client_risk_level IS NULL OR client_risk_level IN ('LOW', 'MEDIUM', 'HIGH'))
+        - sql:
+            sql: ALTER TABLE policy_approval_rules ADD CONSTRAINT ck_approval_rules_role CHECK (required_role IN ('GERENTE_SUCURSAL', 'ANALISTA_RIESGOS', 'GERENTE_RIESGO'))

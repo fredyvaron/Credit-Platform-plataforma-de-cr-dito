@@ -1,0 +1,335 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: credit_platform_postgres
+    environment:
+      POSTGRES_DB: credit_platform
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  auth-db:
+    image: postgres:18
+    container_name: credit_auth_db
+    environment:
+      POSTGRES_DB: credit_auth
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: auth_pass
+    ports:
+      - "5438:5432"
+    volumes:
+      - auth_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d credit_auth"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  clients-db:
+    image: postgres:18
+    container_name: credit_clients_db
+    environment:
+      POSTGRES_DB: credit_clients
+      POSTGRES_USER: clients_user
+      POSTGRES_PASSWORD: clients_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - clients_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clients_user -d credit_clients"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  employees-db:
+    image: postgres:18
+    container_name: credit_employees_db
+    environment:
+      POSTGRES_DB: credit_employees
+      POSTGRES_USER: employees_user
+      POSTGRES_PASSWORD: employees_pass
+    ports:
+      - "5434:5432"
+    volumes:
+      - employees_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U employees_user -d credit_employees"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  policies-db:
+    image: postgres:18
+    container_name: credit_policies_db
+    environment:
+      POSTGRES_DB: credit_policies
+      POSTGRES_USER: policies_user
+      POSTGRES_PASSWORD: policies_pass
+    ports:
+      - "5435:5432"
+    volumes:
+      - policies_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U policies_user -d credit_policies"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  risks-db:
+    image: postgres:18
+    container_name: credit_risks_db
+    environment:
+      POSTGRES_DB: credit_risks
+      POSTGRES_USER: risks_user
+      POSTGRES_PASSWORD: risks_pass
+    ports:
+      - "5436:5432"
+    volumes:
+      - risks_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U risks_user -d credit_risks"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  credits-db:
+    image: postgres:18
+    container_name: credit_credits_db
+    environment:
+      POSTGRES_DB: credit_credits
+      POSTGRES_USER: credits_user
+      POSTGRES_PASSWORD: credits_pass
+    ports:
+      - "5437:5432"
+    volumes:
+      - credits_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U credits_user -d credit_credits"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  offices-db:
+    image: postgres:18
+    container_name: credit_offices_db
+    environment:
+      POSTGRES_DB: credit_offices
+      POSTGRES_USER: offices_user
+      POSTGRES_PASSWORD: offices_pass
+    ports:
+      - "5439:5432"
+    volumes:
+      - offices_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U offices_user -d credit_offices"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  offices-service:
+    build:
+      context: .
+      dockerfile: offices-service/Dockerfile
+    container_name: credit_offices_service
+    environment:
+      OFFICES_DB_URL: jdbc:postgresql://offices-db:5432/credit_offices
+      OFFICES_DB_USER: offices_user
+      OFFICES_DB_PASSWORD: offices_pass
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-demo}
+    ports:
+      - "8087:8087"
+    depends_on:
+      offices-db:
+        condition: service_healthy
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    container_name: credit_auth_service
+    environment:
+      AUTH_DB_URL: jdbc:postgresql://auth-db:5432/credit_auth
+      AUTH_DB_USER: auth_user
+      AUTH_DB_PASSWORD: auth_pass
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+      JWT_TTL: ${JWT_TTL:-PT1H}
+      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-demo}
+    ports:
+      - "8081:8081"
+    depends_on:
+      auth-db:
+        condition: service_healthy
+
+  clients-service:
+    build:
+      context: .
+      dockerfile: clients-service/Dockerfile
+    container_name: credit_clients_service
+    environment:
+      CLIENTS_DB_URL: jdbc:postgresql://clients-db:5432/credit_clients
+      CLIENTS_DB_USER: clients_user
+      CLIENTS_DB_PASSWORD: clients_pass
+      OFFICES_SERVICE_URL: http://offices-service:8087
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+    ports:
+      - "8082:8082"
+    depends_on:
+      clients-db:
+        condition: service_healthy
+
+  employees-service:
+    build:
+      context: .
+      dockerfile: employees-service/Dockerfile
+    container_name: credit_employees_service
+    environment:
+      EMPLOYEES_DB_URL: jdbc:postgresql://employees-db:5432/credit_employees
+      EMPLOYEES_DB_USER: employees_user
+      EMPLOYEES_DB_PASSWORD: employees_pass
+      OFFICES_SERVICE_URL: http://offices-service:8087
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+    ports:
+      - "8083:8083"
+    depends_on:
+      employees-db:
+        condition: service_healthy
+
+  policies-service:
+    build:
+      context: .
+      dockerfile: policies-service/Dockerfile
+    container_name: credit_policies_service
+    environment:
+      POLICIES_DB_URL: jdbc:postgresql://policies-db:5432/credit_policies
+      POLICIES_DB_USER: policies_user
+      POLICIES_DB_PASSWORD: policies_pass
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
+    ports:
+      - "8084:8084"
+    depends_on:
+      policies-db:
+        condition: service_healthy
+
+  risks-service:
+    build:
+      context: .
+      dockerfile: risks-service/Dockerfile
+    container_name: credit_risks_service
+    environment:
+      RISKS_DB_URL: jdbc:postgresql://risks-db:5432/credit_risks
+      RISKS_DB_USER: risks_user
+      RISKS_DB_PASSWORD: risks_pass
+      POLICIES_SERVICE_URL: http://policies-service:8084
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
+    ports:
+      - "8085:8085"
+    depends_on:
+      risks-db:
+        condition: service_healthy
+      policies-service:
+        condition: service_started
+
+  credits-service:
+    build:
+      context: .
+      dockerfile: credits-service/Dockerfile
+    container_name: credit_credits_service
+    environment:
+      CREDITS_DB_URL: jdbc:postgresql://credits-db:5432/credit_credits
+      CREDITS_DB_USER: credits_user
+      CREDITS_DB_PASSWORD: credits_pass
+      CLIENTS_SERVICE_URL: http://clients-service:8082
+      RISKS_SERVICE_URL: http://risks-service:8085
+      OFFICES_SERVICE_URL: http://offices-service:8087
+      POLICIES_SERVICE_URL: http://policies-service:8084
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
+      CREDITS_DATA_ENCRYPTION_KEY: ${CREDITS_DATA_ENCRYPTION_KEY:-}
+      CREDITS_DOCUMENTS_PATH: /var/lib/credit-documents
+    volumes:
+      - credits_documents_data:/var/lib/credit-documents
+    ports:
+      - "8086:8086"
+    depends_on:
+      credits-db:
+        condition: service_healthy
+      clients-service:
+        condition: service_started
+      risks-service:
+        condition: service_started
+      offices-service:
+        condition: service_started
+      policies-service:
+        condition: service_started
+
+  gateway-service:
+    build:
+      context: .
+      dockerfile: gateway-service/Dockerfile
+    container_name: credit_gateway_service
+    environment:
+      AUTH_SERVICE_URI: http://auth-service:8081
+      CLIENTS_SERVICE_URI: http://clients-service:8082
+      EMPLOYEES_SERVICE_URI: http://employees-service:8083
+      POLICIES_SERVICE_URI: http://policies-service:8084
+      RISKS_SERVICE_URI: http://risks-service:8085
+      CREDITS_SERVICE_URI: http://credits-service:8086
+      OFFICES_SERVICE_URI: http://offices-service:8087
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+    ports:
+      - "8080:8080"
+    depends_on:
+      auth-service:
+        condition: service_started
+      clients-service:
+        condition: service_started
+      employees-service:
+        condition: service_started
+      policies-service:
+        condition: service_started
+      risks-service:
+        condition: service_started
+      credits-service:
+        condition: service_started
+      offices-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: credit_frontend
+    environment:
+      PORT: 8088
+      API_TARGET: http://gateway-service:8080
+    ports:
+      - "8088:8088"
+    depends_on:
+      gateway-service:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  auth_data:
+  clients_data:
+  employees_data:
+  policies_data:
+  risks_data:
+  credits_data:
+  credits_documents_data:
+  offices_data:

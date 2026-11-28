@@ -1,0 +1,26 @@
+.risk-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.65fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.analyst {
+  margin: 2px 0 18px;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+}
+
+.analyst strong {
+  color: var(--ink);
+}
+
+.info-banner {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .risk-layout {
+    grid-template-columns: 1fr;
+  }
+}

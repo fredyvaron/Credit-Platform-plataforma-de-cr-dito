@@ -1,0 +1,161 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Empleados</h1>
+      <p>Directorio de empleados por rol y oficina.</p>
+    </div>
+    @if (canManage()) {
+      <div class="page-actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="loading() || offices().length === 0"
+          (click)="openCreate()"
+        >
+          Nuevo empleado
+        </button>
+      </div>
+    }
+  </header>
+
+  <div class="panel">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="wide-filter">
+        <mat-label>Buscar empleado</mat-label>
+        <input
+          matInput
+          type="search"
+          [value]="search()"
+          (input)="onSearch($event)"
+          placeholder="Nombre, documento o sucursal"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Rol</mat-label>
+        <mat-select [value]="roleFilter()" (selectionChange)="onRoleChange($event.value)">
+          <mat-option value="ALL">Todos los roles</mat-option>
+          @for (role of roles; track role) {
+            <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state" role="status">
+        <mat-spinner diameter="30" aria-label="Cargando empleados" />
+        <span>Cargando empleados…</span>
+      </div>
+    } @else if (error(); as message) {
+      <div class="error-state" role="alert">
+        <strong>No fue posible cargar los empleados</strong>
+        <span>{{ message }}</span>
+        <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+      </div>
+    } @else if (filtered().length === 0) {
+      <div class="empty-state">
+        <strong>Sin empleados</strong>
+        <span>No hay coincidencias para los filtros seleccionados.</span>
+      </div>
+    } @else {
+      <div class="table-shell desktop-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Documento</th>
+              <th scope="col">Empleado</th>
+              <th scope="col">Rol</th>
+              <th scope="col">Sucursal</th>
+              <th scope="col">Oficina</th>
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (employee of paged(); track employee.id) {
+              <tr>
+                <td class="numeric">{{ employee.documentNumber }}</td>
+                <td>
+                  <span class="cell-title">{{ employee.fullName }}</span>
+                  <span class="cell-subtitle">ID {{ employee.id }}</span>
+                </td>
+                <td>{{ roleLabels[employee.role] }}</td>
+                <td>{{ employee.branchName || '—' }}</td>
+                <td>{{ officeName(employee.officeId) }}</td>
+                <td>{{ employee.active ? 'Activo' : 'Dado de baja' }}</td>
+                <td>
+                  <a
+                    mat-button
+                    [routerLink]="['/employees', employee.id]"
+                    [attr.aria-label]="'Ver empleado ' + employee.fullName"
+                  >
+                    Ver
+                  </a>
+                  @if (canManage()) {
+                    <button mat-button type="button" (click)="edit(employee)">Editar</button>
+                    @if (employee.active) {
+                      <button mat-button type="button" (click)="deactivate(employee)">
+                        Dar de baja
+                      </button>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mobile-list">
+        @for (employee of paged(); track employee.id) {
+          <article class="mobile-card">
+            <div class="mobile-card-header">
+              <div>
+                <strong>{{ employee.fullName }}</strong>
+                <span class="cell-subtitle">{{ employee.documentNumber }}</span>
+              </div>
+              <span class="status">{{ roleLabels[employee.role] }}</span>
+            </div>
+            <dl class="mobile-meta">
+              <div>
+                <dt>Sucursal</dt>
+                <dd>{{ employee.branchName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Oficina</dt>
+                <dd>{{ officeName(employee.officeId) }}</dd>
+              </div>
+              <div>
+                <dt>Estado</dt>
+                <dd>{{ employee.active ? 'Activo' : 'Dado de baja' }}</dd>
+              </div>
+            </dl>
+            <div class="page-actions">
+              <a mat-stroked-button [routerLink]="['/employees', employee.id]">Ver detalle</a>
+              @if (canManage()) {
+                <button mat-stroked-button type="button" (click)="edit(employee)">Editar</button>
+                @if (employee.active) {
+                  <button mat-stroked-button type="button" (click)="deactivate(employee)">
+                    Dar de baja
+                  </button>
+                }
+              }
+            </div>
+          </article>
+        }
+      </div>
+
+      <mat-paginator
+        [length]="filtered().length"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[5, 10, 25]"
+        showFirstLastButtons
+        aria-label="Paginación de empleados"
+        (page)="onPage($event)"
+      />
+    }
+  </div>
+</section>

@@ -1,0 +1,48 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-add-approval-context
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: credit_requests
+            columns:
+              - column:
+                  name: client_risk_level
+                  type: VARCHAR(20)
+              - column:
+                  name: office_id
+                  type: BIGINT
+              - column:
+                  name: office_code
+                  type: VARCHAR(50)
+              - column:
+                  name: office_risk_level
+                  type: VARCHAR(20)
+              - column:
+                  name: required_approval_role
+                  type: VARCHAR(50)
+              - column:
+                  name: approval_office_scoped
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: approved_by
+                  type: VARCHAR(255)
+              - column:
+                  name: approval_reason
+                  type: VARCHAR(500)
+              - column:
+                  name: override_applied
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: approved_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_client_risk CHECK (client_risk_level IS NULL OR client_risk_level IN ('LOW', 'MEDIUM', 'HIGH'))
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_office_risk CHECK (office_risk_level IS NULL OR office_risk_level IN ('LOW', 'MEDIUM', 'HIGH'))

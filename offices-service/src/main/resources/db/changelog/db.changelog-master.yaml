@@ -1,0 +1,70 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-offices
+      author: fredy
+      changes:
+        - createTable:
+            tableName: offices
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: code
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: address
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone
+                  type: VARCHAR(30)
+              - column:
+                  name: municipality
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: department
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: dane_code
+                  type: VARCHAR(5)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: manager_name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: risk_level
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: offices
+            columnNames: code
+            constraintName: uk_offices_code
+        - sql:
+            sql: ALTER TABLE offices ADD CONSTRAINT ck_offices_risk_level CHECK (risk_level IN ('LOW', 'MEDIUM', 'HIGH'))
+        - sql:
+            sql: ALTER TABLE offices ADD CONSTRAINT ck_offices_dane_code CHECK (dane_code ~ '^[0-9]{5}$')
+  - include:
+      file: db/changelog/db.changelog-organization.yaml
+  - include:
+      file: db/changelog/db.changelog-demo.yaml

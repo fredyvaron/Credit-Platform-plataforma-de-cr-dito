@@ -1,0 +1,5 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/db.changelog-users.yaml
+  - include:
+      file: db/changelog/db.changelog-demo.yaml

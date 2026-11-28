@@ -1,0 +1,64 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-employees
+      author: fredy
+      changes:
+        - createTable:
+            tableName: employees
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: document_number
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: full_name
+                  type: VARCHAR(255)
+              - column:
+                  name: role
+                  type: VARCHAR(255)
+              - column:
+                  name: branch_name
+                  type: VARCHAR(255)
+        - addUniqueConstraint:
+            tableName: employees
+            columnNames: document_number
+            constraintName: uk_employees_document_number
+
+  - changeSet:
+      id: 002-add-office
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: employees
+            columns:
+              - column:
+                  name: office_id
+                  type: BIGINT
+
+  - changeSet:
+      id: 003-employee-deactivation
+      author: copilot
+      changes:
+        - addColumn:
+            tableName: employees
+            columns:
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deactivated_by
+                  type: VARCHAR(255)
+              - column:
+                  name: deactivated_at
+                  type: TIMESTAMP WITH TIME ZONE

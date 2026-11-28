@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-current-policy-revision
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: risk_policies
+            columns:
+              - column:
+                  name: revision
+                  type: INTEGER
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: UPDATE risk_policies SET status = 'ACTIVE' WHERE active = TRUE
+        - sql:
+            sql: ALTER TABLE risk_policies ALTER COLUMN status SET DEFAULT 'ACTIVE'
+        - sql:
+            sql: ALTER TABLE risk_policies ADD CONSTRAINT ck_risk_policies_revision CHECK (revision > 0)

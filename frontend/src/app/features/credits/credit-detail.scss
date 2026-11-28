@@ -1,0 +1,160 @@
+.back-link {
+  margin: 0 0 8px -14px;
+}
+
+.header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.detail-layout > .panel {
+  min-width: 0;
+}
+
+.amount {
+  font-size: 1.2rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-score {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  margin: 4px 0 10px;
+}
+
+.risk-score strong {
+  font-size: 2.6rem;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.risk-score span {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+.info-banner,
+.financial-summary {
+  margin-top: 18px;
+}
+
+.subsection-title {
+  margin: 22px 0 6px;
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.subsection-title + .warning-banner,
+.subsection-title + .info-banner {
+  margin-top: 0;
+}
+
+.compliance-notes {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.financial-summary + .table-shell,
+.financial-summary + .warning-banner {
+  margin-top: 18px;
+}
+
+.document-upload,
+.disbursement-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.document-upload label,
+.disbursement-fields label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.document-upload input,
+.document-upload select,
+.disbursement-fields input,
+.disbursement-fields select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+
+.document-list {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.document-list li > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.document-list strong {
+  overflow-wrap: anywhere;
+}
+
+.document-list span {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+.selected-file {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 900px) {
+  .detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .full-width {
+    grid-column: auto;
+  }
+}
