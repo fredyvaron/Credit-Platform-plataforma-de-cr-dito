@@ -18,5 +18,5 @@ public record ClientRequest(
         @Schema(example = "+573001234567") @Size(max = 30) String phone,
         @Schema(example = "1") @NotNull @Positive Long officeId,
         @Schema(example = "1990-05-10") @Past LocalDate birthDate,
-        @Schema(example = "STANDARD") @NotNull ClientType clientType) {
+        @Schema(example = "PERSONA_NATURAL") @NotNull ClientType clientType) {
 }

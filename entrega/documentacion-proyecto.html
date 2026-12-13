@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Credit Platform – Documentación del proyecto</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+@page :first { margin: 0; }
+:root { --ink:#12233A; --soft:#4A5568; --teal:#2B7A78; --accent:#E3A23B; --line:#D9D6CC; --paper:#F6F5F0; }
+* { box-sizing: border-box; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 6mm; }
+h2 { font-size: 16pt; margin: 9mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid var(--ink); break-after: avoid; }
+h3 { font-size: 12pt; margin: 5mm 0 2mm; color: var(--teal); break-after: avoid; }
+p { margin: 0 0 2.5mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1mm; }
+code { font-family: Menlo, "Courier New", monospace; font-size: 9pt; background: #EEF1F4; padding: 0 1mm; border-radius: 2px; }
+pre { font-family: Menlo, "Courier New", monospace; font-size: 8.4pt; line-height: 1.45; background: #12233A; color: #E9EEF2; padding: 3mm 4mm; border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 4mm; font-size: 9.5pt; break-inside: auto; }
+tr { break-inside: avoid; }
+th { text-align: left; background: #E9EEF2; color: var(--ink); padding: 1.8mm 2.5mm; border-bottom: 2px solid var(--ink); }
+td { padding: 1.6mm 2.5mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+td code { white-space: nowrap; }
+.cover { display: flex; flex-direction: column; justify-content: space-between; background: var(--ink); color: var(--paper); margin: 0; height: 297mm; padding: 32mm 22mm; break-after: page; }
+.cover .eyebrow { color: var(--accent); font-size: 10pt; letter-spacing: 2px; text-transform: uppercase; font-weight: 700; }
+.cover h1 { font-size: 40pt; margin: 6mm 0 4mm; }
+.cover .lead { font-size: 15pt; color: #B8C7D9; max-width: 150mm; }
+.cover table { color: var(--paper); font-size: 11pt; }
+.cover td { border-bottom: 1px solid #2E4560; padding: 2.5mm 0; }
+.cover td:first-child { color: #B8C7D9; width: 45mm; }
+.cover a { color: var(--accent); }
+a { color: var(--teal); text-decoration: none; }
+.note { background: #FFF6E5; border-left: 4px solid var(--accent); padding: 2.5mm 4mm; margin: 0 0 4mm; font-size: 9.5pt; break-inside: avoid; }
+.ok { color: #1E6B4A; font-weight: 700; }
+.fig { margin: 2mm 0 5mm; break-inside: avoid; }
+.fig img { width: 80%; border: 1px solid var(--line); border-radius: 3px; }
+.fig .cap { font-size: 8.5pt; color: var(--soft); margin-top: 1mm; }
+.toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+.toc li { break-inside: avoid; }
+.pb { break-before: page; }
+.diagram { margin: 2mm 0 4mm; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div>
+    <p class="eyebrow">Proyecto final · Bootcamp Backend con Java y Spring · Código Facilito</p>
+    <h1>Credit Platform</h1>
+    <p class="lead">Plataforma de solicitudes de crédito con microservicios: autenticación, clientes, evaluación de riesgo, aprobación y desembolso.</p>
+  </div>
+  <table>
+    <tr><td>Autor</td><td>Fredy Alberto Varon Guzman</td></tr>
+    <tr><td>Tipo de proyecto</td><td>Proyecto libre (backend)</td></tr>
+    <tr><td>Repositorio</td><td><a href="https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito">github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito</a></td></tr>
+    <tr><td>Evidencias</td><td><a href="https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito/tree/main/evidencias">…/tree/main/evidencias</a></td></tr>
+    <tr><td>Fecha</td><td>Diciembre de 2026</td></tr>
+  </table>
+</section>
+
+<h2 style="margin-top:0">Contenido</h2>
+<ol class="toc">
+  <li>Información general</li>
+  <li>Descripción y problema</li>
+  <li>Alcance funcional y roles</li>
+  <li>Arquitectura</li>
+  <li>Tecnologías</li>
+  <li>Modelo de datos</li>
+  <li>Endpoints principales</li>
+  <li>Ejemplos de request</li>
+  <li>Seguridad</li>
+  <li>Validación y manejo de errores</li>
+  <li>Documentación OpenAPI</li>
+  <li>Monitoreo</li>
+  <li>Pruebas</li>
+  <li>Cumplimiento de los criterios</li>
+  <li>Decisiones técnicas</li>
+  <li>Ejecución del proyecto</li>
+  <li>Mejoras futuras</li>
+  <li>Conclusión</li>
+</ol>
+
+<h2>1. Información general</h2>
+<table>
+  <tr><th style="width:45mm">Campo</th><th>Valor</th></tr>
+  <tr><td>Título</td><td>Credit Platform – Plataforma de solicitudes de crédito con microservicios</td></tr>
+  <tr><td>Autor</td><td>Fredy Alberto Varon Guzman</td></tr>
+  <tr><td>Curso</td><td>Bootcamp Backend con Java y Spring – Código Facilito</td></tr>
+  <tr><td>Tipo</td><td>Proyecto libre (backend)</td></tr>
+  <tr><td>Repositorio</td><td><a href="https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito">https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito</a></td></tr>
+  <tr><td>Material de entrega</td><td>Carpetas <code>entrega/</code> y <code>evidencias/</code> del repositorio</td></tr>
+</table>
+
+<h2>2. Descripción y problema</h2>
+<p>Credit Platform es una plataforma backend que gestiona el ciclo de vida de una solicitud de crédito. Una entidad financiera necesita registrar clientes, evaluar su riesgo con reglas configurables, decidir quién puede aprobar cada solicitud y desembolsar solo lo aprobado, dejando trazabilidad de cada paso.</p>
+<p>El objetivo del proyecto es aplicar Spring Boot en una arquitectura de microservicios con buenas prácticas: APIs REST, seguridad por roles validada en el backend, persistencia con migraciones, validación de entradas, manejo de errores, documentación OpenAPI, monitoreo y pruebas automatizadas.</p>
+
+<h2>3. Alcance funcional y roles</h2>
+<h3>Flujo principal</h3>
+<ol>
+  <li>El usuario inicia sesión y recibe un JWT con su rol y oficina.</li>
+  <li>El gerente de riesgo configura la política vigente: montos, tasas, grupos de riesgo y reglas de aprobación.</li>
+  <li>El asesor comercial registra al cliente y crea la solicitud de crédito.</li>
+  <li>El servicio de riesgos evalúa la solicitud (score, grupo de riesgo, capacidad de pago) según la política.</li>
+  <li>La regla de aprobación define qué rol debe aprobar o rechazar.</li>
+  <li>Un rol autorizado (por ejemplo, el cajero) desembolsa la solicitud aprobada.</li>
+</ol>
+<p>Estados de una solicitud: <code>PENDING_RISK</code>, <code>CREATED</code>, <code>UNDER_RISK_REVIEW</code>, <code>PENDING_CO_DEBTOR</code>, <code>UNDER_COMPLIANCE_REVIEW</code>, <code>APPROVED</code>, <code>REJECTED</code>, <code>DISBURSED</code>.</p>
+
+<h3>Roles</h3>
+<table>
+  <tr><th style="width:55mm">Rol</th><th>Responsabilidad</th></tr>
+  <tr><td><code>ASESOR_COMERCIAL</code></td><td>Crear clientes y solicitudes; corregir y reenviar solicitudes devueltas.</td></tr>
+  <tr><td><code>ANALISTA_RIESGOS</code></td><td>Evaluaciones de riesgo y aprobación según la regla.</td></tr>
+  <tr><td><code>GERENTE_RIESGO</code></td><td>Único rol que puede cambiar políticas, reglas, salarios mínimos y grupos de riesgo.</td></tr>
+  <tr><td><code>GERENTE_SUCURSAL</code></td><td>Aprobar solicitudes de su oficina.</td></tr>
+  <tr><td><code>CAJERO</code></td><td>Desembolsar créditos aprobados.</td></tr>
+  <tr><td><code>AUDITOR</code>, <code>OFICIAL_CUMPLIMIENTO</code></td><td>Consulta de historiales y revisión de cumplimiento.</td></tr>
+  <tr><td>Otros</td><td>Analista de crédito, subgerente y director de sucursal, con permisos acotados a su oficina.</td></tr>
+</table>
+
+<h2 class="pb">4. Arquitectura</h2>
+<p>Arquitectura de <b>microservicios</b>: 7 servicios de negocio detrás de un <b>API Gateway</b> (8 servicios Spring Boot en total), más un frontend de apoyo. Cada servicio es dueño de su base de datos PostgreSQL y de sus migraciones.</p>
+<div class="diagram">
+<svg viewBox="0 0 900 290" width="100%" role="img" aria-label="Diagrama: el frontend llama al API Gateway en el puerto 8080, que enruta a siete microservicios, cada uno con su propia base PostgreSQL.">
+  <rect x="330" y="0" width="240" height="44" rx="6" fill="#E9EEF2" stroke="#12233A"/>
+  <text x="450" y="28" text-anchor="middle" font-family="Helvetica, Arial" font-size="15" fill="#12233A">Cliente / Frontend (8088)</text>
+  <path d="M450 44 V64" stroke="#4A5568" stroke-width="1.5"/>
+  <rect x="330" y="64" width="240" height="44" rx="6" fill="#12233A"/>
+  <text x="450" y="92" text-anchor="middle" font-family="Helvetica, Arial" font-size="15" font-weight="700" fill="#F6F5F0">API Gateway · 8080</text>
+  <g stroke="#4A5568" stroke-width="1.5" fill="none">
+    <path d="M450 108 V128 M64 128 H836"/>
+    <path d="M64 128 V146 M193 128 V146 M321 128 V146 M450 128 V146 M579 128 V146 M707 128 V146 M836 128 V146"/>
+    <path d="M64 206 V226 M193 206 V226 M321 206 V226 M450 206 V226 M579 206 V226 M707 206 V226 M836 206 V226" stroke-dasharray="4 4"/>
+  </g>
+  <g font-family="Helvetica, Arial" text-anchor="middle">
+    <g fill="#FFFFFF" stroke="#2B7A78" stroke-width="2">
+      <rect x="10" y="146" width="108" height="60" rx="6"/><rect x="139" y="146" width="108" height="60" rx="6"/><rect x="267" y="146" width="108" height="60" rx="6"/><rect x="396" y="146" width="108" height="60" rx="6"/><rect x="525" y="146" width="108" height="60" rx="6"/><rect x="653" y="146" width="108" height="60" rx="6"/><rect x="782" y="146" width="108" height="60" rx="6"/>
+    </g>
+    <g font-size="14" font-weight="700" fill="#12233A">
+      <text x="64" y="172">auth</text><text x="193" y="172">clients</text><text x="321" y="172">employees</text><text x="450" y="172">policies</text><text x="579" y="172">risks</text><text x="707" y="172">credits</text><text x="836" y="172">offices</text>
+    </g>
+    <g font-size="12" fill="#4A5568">
+      <text x="64" y="192">8081</text><text x="193" y="192">8082</text><text x="321" y="192">8083</text><text x="450" y="192">8084</text><text x="579" y="192">8085</text><text x="707" y="192">8086</text><text x="836" y="192">8087</text>
+    </g>
+    <g fill="#E9EEF2" stroke="#12233A">
+      <rect x="14" y="226" width="100" height="36" rx="18"/><rect x="143" y="226" width="100" height="36" rx="18"/><rect x="271" y="226" width="100" height="36" rx="18"/><rect x="400" y="226" width="100" height="36" rx="18"/><rect x="529" y="226" width="100" height="36" rx="18"/><rect x="657" y="226" width="100" height="36" rx="18"/><rect x="786" y="226" width="100" height="36" rx="18"/>
+    </g>
+    <g font-size="11" fill="#12233A">
+      <text x="64" y="248">credit_auth</text><text x="193" y="248">credit_clients</text><text x="321" y="248">credit_employees</text><text x="450" y="248">credit_policies</text><text x="579" y="248">credit_risks</text><text x="707" y="248">credit_credits</text><text x="836" y="248">credit_offices</text>
+    </g>
+    <text x="450" y="284" font-size="12" fill="#4A5568">PostgreSQL por servicio · Liquibase gestiona el esquema · sin consultas entre bases</text>
+  </g>
+</svg>
+</div>
+
+<table>
+  <tr><th>Servicio</th><th>Puerto</th><th>Responsabilidad</th></tr>
+  <tr><td><code>gateway-service</code></td><td>8080</td><td>Entrada única, enrutamiento y seguridad perimetral.</td></tr>
+  <tr><td><code>auth-service</code></td><td>8081</td><td>Login, emisión de JWT y gestión de usuarios.</td></tr>
+  <tr><td><code>clients-service</code></td><td>8082</td><td>Clientes, segmento, identidad y auditoría de cambios.</td></tr>
+  <tr><td><code>employees-service</code></td><td>8083</td><td>Empleados y su estado (activo/inactivo).</td></tr>
+  <tr><td><code>policies-service</code></td><td>8084</td><td>Política de riesgo vigente, reglas de aprobación, salarios mínimos y grupos de riesgo.</td></tr>
+  <tr><td><code>risks-service</code></td><td>8085</td><td>Evaluación de riesgo de cada solicitud.</td></tr>
+  <tr><td><code>credits-service</code></td><td>8086</td><td>Solicitudes de crédito, aprobación, rechazo, desembolso y documentos.</td></tr>
+  <tr><td><code>offices-service</code></td><td>8087</td><td>Oficinas y perfil de la entidad.</td></tr>
+</table>
+
+<h3>Comunicación entre servicios</h3>
+<ul>
+  <li>HTTP/REST entre servicios, propagando el JWT del usuario y el encabezado <code>X-Correlation-Id</code> para trazabilidad.</li>
+  <li>Llamadas internas de servicio a servicio autenticadas con un token interno (<code>X-Internal-Service-Token</code>).</li>
+  <li>Cada servicio es dueño de sus tablas: no hay consultas SQL ni relaciones JPA entre bases de distintos servicios.</li>
+</ul>
+
+<h3>Organización por capas (en cada servicio)</h3>
+<p><code>controller</code> (HTTP y DTOs) → <code>service</code> (reglas de negocio) → <code>repository</code> (Spring Data JPA) → <code>entity</code>. Los controladores nunca exponen entidades: reciben y devuelven DTOs. La configuración de seguridad, clientes HTTP y manejo de errores vive en <code>config</code> y en un <code>@RestControllerAdvice</code> por servicio.</p>
+
+<h2>5. Tecnologías</h2>
+<table>
+  <tr><th style="width:60mm">Tecnología</th><th>Uso</th></tr>
+  <tr><td>Java 26 · Spring Boot 4.1.2</td><td>Base de todos los servicios.</td></tr>
+  <tr><td>Spring Web · Jakarta Validation</td><td>APIs REST y validación de DTOs.</td></tr>
+  <tr><td>Spring Security · OAuth2 Resource Server</td><td>Autenticación JWT y autorización por rol en cada servicio.</td></tr>
+  <tr><td>Spring Data JPA · Hibernate</td><td>Persistencia; Hibernate en modo <code>validate</code>.</td></tr>
+  <tr><td>PostgreSQL · Liquibase</td><td>Una base por servicio; Liquibase es el único responsable del esquema.</td></tr>
+  <tr><td>Spring Cloud Gateway</td><td>API Gateway.</td></tr>
+  <tr><td>springdoc-openapi</td><td>Swagger UI y especificación OpenAPI 3.1 por servicio.</td></tr>
+  <tr><td>Spring Boot Actuator · Micrometer Prometheus</td><td>Salud y métricas.</td></tr>
+  <tr><td>Docker · Docker Compose</td><td>Entorno completo: servicios, bases, Prometheus, Grafana y Alertmanager.</td></tr>
+  <tr><td>JUnit 5 · Spring Boot Test · GitHub Actions</td><td>Pruebas automatizadas e integración continua.</td></tr>
+  <tr><td>Angular · Playwright · k6</td><td>Frontend de apoyo, pruebas E2E de interfaz y de carga.</td></tr>
+</table>
+
+<h2 class="pb">6. Modelo de datos</h2>
+<p>Cada servicio tiene su propio modelo. Las referencias entre servicios se guardan como identificadores (por ejemplo, <code>clientId</code> en una solicitud), no como relaciones JPA.</p>
+
+<h3>Client (clients-service)</h3>
+<table>
+  <tr><th style="width:45mm">Campo</th><th style="width:30mm">Tipo</th><th>Descripción</th></tr>
+  <tr><td>id</td><td>Long</td><td>Identificador incremental.</td></tr>
+  <tr><td>documentNumber</td><td>String</td><td>Documento de identidad (único).</td></tr>
+  <tr><td>fullName</td><td>String</td><td>Nombre completo.</td></tr>
+  <tr><td>email · phone</td><td>String</td><td>Datos de contacto.</td></tr>
+  <tr><td>birthDate</td><td>LocalDate</td><td>Fecha de nacimiento.</td></tr>
+  <tr><td>officeId</td><td>Long</td><td>Oficina asignada (referencia a offices-service).</td></tr>
+  <tr><td>segment</td><td>String</td><td>Segmento del cliente (por defecto <code>STANDARD</code>).</td></tr>
+  <tr><td>clientType</td><td>Enum</td><td><code>PERSONA_NATURAL</code> o <code>PERSONA_JURIDICA</code>.</td></tr>
+</table>
+
+<h3>CreditRequest (credits-service) – campos principales</h3>
+<table>
+  <tr><th style="width:45mm">Campo</th><th style="width:30mm">Tipo</th><th>Descripción</th></tr>
+  <tr><td>id</td><td>Long</td><td>Identificador incremental.</td></tr>
+  <tr><td>clientId · officeId</td><td>Long</td><td>Cliente y oficina (referencias a otros servicios).</td></tr>
+  <tr><td>requestedAmount</td><td>BigDecimal</td><td>Monto solicitado.</td></tr>
+  <tr><td>termMonths</td><td>Integer</td><td>Plazo en meses (1 a 120).</td></tr>
+  <tr><td>status</td><td>Enum</td><td>Estado de la solicitud (ver sección 3).</td></tr>
+  <tr><td>riskScore · riskResult · riskGroup</td><td>Integer / String</td><td>Resultado de la evaluación de riesgo.</td></tr>
+  <tr><td>requiredApprovalRole</td><td>String</td><td>Rol que debe aprobar, según la regla de la política.</td></tr>
+  <tr><td>approvedBy · approvedAt</td><td>String / Instant</td><td>Quién y cuándo aprobó.</td></tr>
+  <tr><td>rejectedBy · rejectionReason</td><td>String</td><td>Quién rechazó y por qué.</td></tr>
+  <tr><td>disbursedBy</td><td>String</td><td>Quién desembolsó.</td></tr>
+  <tr><td>idempotencyKey</td><td>String</td><td>Evita solicitudes duplicadas ante reintentos.</td></tr>
+</table>
+<p>Entidades relacionadas en el mismo servicio: <code>CreditInstallment</code> (plan de cuotas) y <code>CreditDocument</code> (soportes documentales).</p>
+
+<h3>RiskPolicy (policies-service) – campos principales</h3>
+<table>
+  <tr><th style="width:45mm">Campo</th><th style="width:30mm">Tipo</th><th>Descripción</th></tr>
+  <tr><td>id · policyName · revision</td><td>Long / String / Integer</td><td>Identificación y versión de la política.</td></tr>
+  <tr><td>minScore · maxAmountAutoApprove</td><td>Integer / BigDecimal</td><td>Umbrales de aprobación.</td></tr>
+  <tr><td>low/medium/highRiskAnnualRate</td><td>BigDecimal</td><td>Tasas por nivel de riesgo.</td></tr>
+  <tr><td>minimumMonthlyIncome · maxPaymentToIncomeRatio · maxDebtToIncomeRatio</td><td>BigDecimal</td><td>Reglas de capacidad de pago.</td></tr>
+  <tr><td>approvalRules · rules</td><td>Lista</td><td>Reglas de aprobación (<code>PolicyApprovalRule</code>) y condiciones (<code>PolicyRule</code>), relaciones dentro del mismo servicio.</td></tr>
+  <tr><td>status · updatedBy · changeReason</td><td>String</td><td>Estado y auditoría del cambio.</td></tr>
+</table>
+
+<h3>Otras entidades</h3>
+<table>
+  <tr><th style="width:45mm">Entidad</th><th>Campos principales</th></tr>
+  <tr><td>AppUser (auth)</td><td>id, username, hash de contraseña, role, enabled, officeCode, intentos fallidos y bloqueo temporal.</td></tr>
+  <tr><td>Office (offices)</td><td>id, code, name, address, phone, municipality, department, riskLevel.</td></tr>
+  <tr><td>Employee (employees)</td><td>id, documentNumber, fullName, role, officeId, active, deactivatedBy, deactivatedAt.</td></tr>
+  <tr><td>RiskEvaluation (risks)</td><td>id, creditRequestId, score, result, riskLevel, riskGroup, policyId, policyRevision, bureauScore, evaluatedAt.</td></tr>
+</table>
+
+<h2 class="pb">7. Endpoints principales</h2>
+<p>Todos los servicios están detrás del gateway (<code>http://localhost:8080</code>). La lista completa, con esquemas y ejemplos, está en Swagger UI de cada servicio.</p>
+<table>
+  <tr><th style="width:16mm">Método</th><th style="width:62mm">Endpoint</th><th>Descripción</th><th style="width:38mm">Acceso</th></tr>
+  <tr><td>POST</td><td><code>/api/auth/login</code></td><td>Login y emisión de JWT</td><td>Público</td></tr>
+  <tr><td>POST</td><td><code>/api/auth/change-password</code></td><td>Cambio de contraseña propia</td><td>Autenticado</td></tr>
+  <tr><td>POST</td><td><code>/api/auth/admin/users</code></td><td>Crear usuario</td><td>Administración</td></tr>
+  <tr><td>GET</td><td><code>/api/clients</code></td><td>Listar clientes</td><td>Autenticado</td></tr>
+  <tr><td>POST</td><td><code>/api/clients</code></td><td>Crear cliente</td><td><code>ASESOR_COMERCIAL</code></td></tr>
+  <tr><td>PUT</td><td><code>/api/clients/{id}/contact</code></td><td>Actualizar contacto</td><td>Según rol</td></tr>
+  <tr><td>GET · POST · PUT</td><td><code>/api/employees</code>, <code>/{id}</code></td><td>Listar, crear y actualizar empleados</td><td>Según rol</td></tr>
+  <tr><td>GET</td><td><code>/api/policies/current</code></td><td>Política vigente</td><td>Gerente/analista de riesgo, auditor</td></tr>
+  <tr><td>PUT</td><td><code>/api/policies/current</code></td><td>Cambiar la política</td><td>Solo <code>GERENTE_RIESGO</code></td></tr>
+  <tr><td>POST</td><td><code>/api/risks/evaluate</code></td><td>Evaluar riesgo</td><td>Según rol</td></tr>
+  <tr><td>GET</td><td><code>/api/credits</code></td><td>Listar solicitudes</td><td>Según oficina y rol</td></tr>
+  <tr><td>POST</td><td><code>/api/credits</code></td><td>Crear solicitud</td><td><code>ASESOR_COMERCIAL</code></td></tr>
+  <tr><td>POST</td><td><code>/api/credits/{id}/approve</code></td><td>Aprobar</td><td>Rol exigido por la regla</td></tr>
+  <tr><td>POST</td><td><code>/api/credits/{id}/reject</code></td><td>Rechazar</td><td>Según rol</td></tr>
+  <tr><td>POST</td><td><code>/api/credits/{id}/disburse</code></td><td>Desembolsar</td><td>Rol autorizado</td></tr>
+  <tr><td>GET</td><td><code>/api/offices</code></td><td>Listar oficinas</td><td>Autenticado</td></tr>
+  <tr><td>GET</td><td><code>/actuator/health</code></td><td>Salud del servicio</td><td>Público</td></tr>
+  <tr><td>GET</td><td><code>/v3/api-docs</code>, <code>/swagger-ui/index.html</code></td><td>OpenAPI y Swagger UI</td><td>Público</td></tr>
+</table>
+
+<h2>8. Ejemplos de request</h2>
+<p>Ejemplos con <code>curl</code> contra el gateway. Son los mismos pasos que ejecuta <code>scripts/smoke-test.sh</code>. La contraseña de los usuarios demo se genera localmente en <code>.env.local</code> y no está en el repositorio.</p>
+
+<h3>8.1 Login</h3>
+<pre>curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"asesor","password":"&lt;contraseña&gt;"}'
+
+# 200 OK
+{ "token": "eyJhbGciOi...", "role": "ASESOR_COMERCIAL", "officeCode": "CENTRAL" }</pre>
+
+<h3>8.2 Crear cliente</h3>
+<pre>curl -X POST http://localhost:8080/api/clients \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"documentNumber":"900000123","fullName":"Ana Perez",
+       "email":"ana.perez@example.com","phone":"+573001234567",
+       "officeId":1,"birthDate":"1990-05-10","clientType":"PERSONA_NATURAL"}'
+
+# 201 Created → cliente con su "id"</pre>
+
+<h3>8.3 Crear solicitud de crédito</h3>
+<pre>curl -X POST http://localhost:8080/api/credits \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"clientId":1,"requestedAmount":5000000.00,"termMonths":12,
+       "monthlyIncome":4500000.00,"otherMonthlyObligations":500000.00,
+       "incomeProofReference":"CERT-LABORAL-001.pdf",
+       "pep":false,"foreignTaxResident":false}'
+
+# 201 Created → incluye "status", "riskResult" y "requiredApprovalRole"</pre>
+
+<h3>8.4 Aprobar y desembolsar</h3>
+<pre># Con el token del rol indicado en requiredApprovalRole
+curl -X POST http://localhost:8080/api/credits/1/approve \
+  -H "Authorization: Bearer $TOKEN_APROBADOR" -H "Content-Type: application/json" \
+  -d '{"reason":"Cumple política vigente"}'          # 200 → "status":"APPROVED"
+
+# Con el token del cajero
+curl -X POST http://localhost:8080/api/credits/1/disburse \
+  -H "Authorization: Bearer $TOKEN_CAJERO"          # 200 → "status":"DISBURSED"</pre>
+
+<h3>8.5 Respuestas de error</h3>
+<pre># 400 – datos inválidos (fullName vacío, email mal formado)
+{ "error": "Datos de entrada inválidos",
+  "fields": { "fullName": "&lt;mensaje de validación&gt;", "email": "&lt;mensaje de validación&gt;" } }
+
+# 401 – login con contraseña incorrecta, o petición sin token
+
+# 403 – un ASESOR_COMERCIAL intenta PUT /api/policies/current
+#       (solo GERENTE_RIESGO puede cambiar políticas)</pre>
+
+<h2 class="pb">9. Seguridad</h2>
+<ul>
+  <li><b>Autenticación con JWT Bearer</b> emitido por <code>auth-service</code>. La contraseña viaja solo en el login y se guarda como hash.</li>
+  <li><b>Autorización por rol en cada servicio</b> (Spring Security), no solo en el gateway: si alguien llama directamente a un servicio, la regla de rol se aplica igual.</li>
+  <li>La identidad, el rol y la oficina se toman del token, nunca de datos enviados por el cliente. El score y la aprobación los calcula el backend.</li>
+  <li>Sesiones <i>stateless</i>, bloqueo temporal tras intentos fallidos y versión de token para invalidar sesiones.</li>
+  <li>Token interno para las llamadas entre servicios.</li>
+  <li>No se registran contraseñas ni tokens en los logs. Los secretos locales se generan en <code>.env.local</code>, excluido del repositorio.</li>
+</ul>
+
+<h2>10. Validación y manejo de errores</h2>
+<ul>
+  <li>Validación de DTOs con Jakarta Validation (<code>@NotBlank</code>, <code>@NotNull</code>, <code>@Email</code>, <code>@Positive</code>, <code>@Past</code>, <code>@Min</code>/<code>@Max</code>, <code>@DecimalMin</code>, <code>@Pattern</code>).</li>
+  <li>Manejo global de excepciones con <code>@RestControllerAdvice</code> en cada servicio, con respuestas JSON coherentes.</li>
+  <li>Errores inesperados: se registran en el log con el correlation id y se responde un mensaje genérico, sin exponer detalles internos.</li>
+</ul>
+<table>
+  <tr><th style="width:25mm">Código</th><th>Cuándo se responde</th></tr>
+  <tr><td>200 / 201</td><td>Consulta exitosa / recurso creado.</td></tr>
+  <tr><td>400</td><td>Datos de entrada inválidos (incluye el detalle por campo).</td></tr>
+  <tr><td>401</td><td>Sin token, token inválido o credenciales incorrectas.</td></tr>
+  <tr><td>403</td><td>El rol del usuario no tiene permiso para la operación.</td></tr>
+  <tr><td>404</td><td>El recurso no existe.</td></tr>
+  <tr><td>409</td><td>Conflicto de estado o duplicado (por ejemplo, documento ya registrado o crédito no aprobado).</td></tr>
+  <tr><td>413</td><td>Documento adjunto demasiado grande.</td></tr>
+  <tr><td>503</td><td>Un servicio dependiente no está disponible.</td></tr>
+</table>
+
+<h2>11. Documentación OpenAPI</h2>
+<p>Cada servicio publica su especificación OpenAPI 3.1 con <code>springdoc-openapi</code>, con descripción, esquemas de request/response, ejemplos en los DTOs y el esquema de seguridad <code>bearerAuth</code> para probar endpoints protegidos desde el botón <b>Authorize</b>.</p>
+<table>
+  <tr><th>Servicio</th><th>Swagger UI</th></tr>
+  <tr><td>auth · clients · employees · policies</td><td><code>http://localhost:8081</code> · <code>8082</code> · <code>8083</code> · <code>8084</code> <code>/swagger-ui/index.html</code></td></tr>
+  <tr><td>risks · credits · offices · gateway</td><td><code>http://localhost:8085</code> · <code>8086</code> · <code>8087</code> · <code>8080</code> <code>/swagger-ui/index.html</code></td></tr>
+</table>
+<p>Las especificaciones exportadas de los 7 servicios de negocio están en <code>evidencias/openapi-*.json</code> y las capturas de todos los Swagger en <code>evidencias/swagger-*.png</code>.</p>
+<div class="fig"><img src="../evidencias/swagger-clients.png" alt="Swagger UI de Clients Service con los endpoints de clientes"><p class="cap">Figura 1. Swagger UI de <code>clients-service</code> (puerto 8082).</p></div>
+<div class="fig"><img src="../evidencias/swagger-credits.png" alt="Swagger UI de Credits Service con los endpoints de solicitudes de crédito"><p class="cap">Figura 2. Swagger UI de <code>credits-service</code> (puerto 8086).</p></div>
+
+<h2>12. Monitoreo</h2>
+<ul>
+  <li>Spring Boot Actuator en todos los servicios: <code>/actuator/health</code> (con grupos <i>liveness</i> y <i>readiness</i>), <code>/actuator/info</code> y <code>/actuator/prometheus</code>.</li>
+  <li>Métricas con Micrometer, recolectadas por Prometheus y visualizadas en Grafana; Alertmanager para alertas. Todo incluido en Docker Compose.</li>
+  <li><code>scripts/start-stack.sh</code> consulta <code>/actuator/health</code> para esperar a que los servicios estén listos.</li>
+</ul>
+<pre>curl http://localhost:8080/actuator/health
+{ "groups": ["liveness","readiness"], "status": "UP" }</pre>
+
+<h2>13. Pruebas</h2>
+<h3>Pruebas automatizadas</h3>
+<p>Cada servicio tiene pruebas de su lógica de negocio, pruebas de autorización por endpoint (qué rol puede llamar a cada ruta y qué código recibe el resto), pruebas de persistencia contra PostgreSQL de pruebas y pruebas del manejo de errores.</p>
+<table>
+  <tr><th>Servicio</th><th style="width:30mm">Casos de prueba</th><th>Clases de prueba principales</th></tr>
+  <tr><td>auth-service</td><td>10</td><td>AuthFlowTest, UnexpectedErrorHandlerTest</td></tr>
+  <tr><td>clients-service</td><td>41</td><td>ClientServiceTest, ClientAuthorizationTest, ClientsPersistenceTest</td></tr>
+  <tr><td>credits-service</td><td>110</td><td>CreditRequestServiceTest, CreditAuthorizationTest, CreditsPersistenceTest, InstallmentPlanCalculatorTest</td></tr>
+  <tr><td>employees-service</td><td>16</td><td>EmployeeServiceTest, EmployeeAuthorizationTest, EmployeesPersistenceTest</td></tr>
+  <tr><td>gateway-service</td><td>8</td><td>GatewaySecurityTest</td></tr>
+  <tr><td>offices-service</td><td>21</td><td>OfficeAuthorizationTest, OfficesPersistenceTest</td></tr>
+  <tr><td>policies-service</td><td>65</td><td>PolicyAuthorizationTest, PolicyRulesTest, PoliciesPersistenceTest</td></tr>
+  <tr><td>risks-service</td><td>55</td><td>RiskEvaluationServiceTest, RiskAuthorizationTest, RuleEvaluatorTest, RisksPersistenceTest</td></tr>
+  <tr><td><b>Total</b></td><td><b>326</b></td><td></td></tr>
+</table>
+<p>Comando por servicio: <code>mvn -B -ntp -f &lt;servicio&gt;/pom.xml test</code>. Las pruebas de persistencia requieren las bases <code>*_test</code>, que crea <code>scripts/create-test-databases.sh</code>.</p>
+<p>Integración continua: el workflow <code>.github/workflows/ci.yml</code> ejecuta las pruebas de los 8 servicios con PostgreSQL, y las pruebas unitarias y el build del frontend, en cada push a <code>main</code> y en cada pull request.</p>
+
+<h3>Prueba de extremo a extremo (smoke test)</h3>
+<p>Con el stack levantado en Docker, <code>scripts/smoke-test.sh</code> recorre el flujo real a través del gateway y verifica el resultado de cada paso:</p>
+<pre>1/7 login demo users
+2/7 resolve demo central office
+3/7 create or update current risk policy with approval rules
+4/7 create client assigned to the office
+5/7 create credit, evaluate risk and resolve approval rule
+6/7 approve credit with the required role
+7/7 disburse credit
+Smoke test OK (credit 224, office CENTRAL, correlation smoke-1797082708-7434)
+EXIT:0</pre>
+<p>Evidencia: <code>evidencias/smoke-test.txt</code>.</p>
+
+<h2 class="pb">14. Cumplimiento de los criterios de evaluación</h2>
+<table>
+  <tr><th style="width:52mm">Criterio</th><th>Cómo se cumple</th></tr>
+  <tr><td>Endpoints REST</td><td>Más de 60 endpoints con verbos y códigos HTTP correctos; DTOs en lugar de entidades (secciones 7 y 8).</td></tr>
+  <tr><td>Conexión con base de datos</td><td>PostgreSQL por servicio con Liquibase; Hibernate valida el esquema (secciones 4 y 15).</td></tr>
+  <tr><td>Pruebas</td><td>326 casos de prueba: lógica, autorización por endpoint y persistencia, más smoke test E2E (sección 13).</td></tr>
+  <tr><td>Patrones y principios de Spring Boot</td><td>Capas controller → service → repository, inyección por constructor, configuración externa, <code>@RestControllerAdvice</code>.</td></tr>
+  <tr><td>Endpoints protegidos con Spring Security</td><td>JWT Bearer y autorización por rol en cada servicio (secciones 9 y 15).</td></tr>
+  <tr><td>Flujos de excepción y códigos de respuesta</td><td>Manejador global con 400, 401, 403, 404, 409, 413 y 503 (sección 10).</td></tr>
+  <tr><td>Calidad del código</td><td>Servicios por dominio, nombres de negocio, cada servicio dueño de sus datos.</td></tr>
+  <tr><td>OpenAPI y ejemplos de request</td><td>Swagger UI por servicio con <code>bearerAuth</code> y ejemplos en los DTOs; ejemplos <code>curl</code> (secciones 8 y 11).</td></tr>
+  <tr><td>Monitoreo con Actuator</td><td>health, info y prometheus en todos los servicios (sección 12).</td></tr>
+  <tr><td><b>Extra:</b> validación de inputs</td><td>Jakarta Validation en todos los DTOs de entrada.</td></tr>
+  <tr><td><b>Extra:</b> base distinta a H2</td><td>PostgreSQL en Docker, una base por servicio.</td></tr>
+  <tr><td><b>Extra:</b> gestión de usuarios</td><td>Alta de usuarios, cambio y reseteo de contraseña y desactivación.</td></tr>
+</table>
+
+<h2>15. Decisiones técnicas</h2>
+<h3>JWT en lugar de Basic Auth</h3>
+<p>Con Basic Auth el usuario y la contraseña viajan en cada petición y cada servicio tendría que verificarlos contra la base de usuarios. Con JWT la contraseña viaja solo en el login; después, cada uno de los 7 servicios valida la firma, la expiración y el rol del token sin consultar a <code>auth-service</code>. Se mantiene Spring Security como mecanismo de protección de todos los endpoints.</p>
+<h3>PostgreSQL en lugar de H2</h3>
+<p>Cada microservicio tiene su propia base y su propio usuario en PostgreSQL, como en un entorno real. Las migraciones las gestiona Liquibase y Hibernate solo valida el esquema, así que la estructura de las tablas está versionada en el repositorio. Las pruebas de persistencia se ejecutan contra PostgreSQL de pruebas.</p>
+<h3>Microservicios con base por servicio</h3>
+<p>Separar por dominio permite que cada servicio evolucione y se despliegue por separado. A cambio, los datos de otros dominios se consultan por REST y nunca con SQL entre bases.</p>
+
+<h2>16. Ejecución del proyecto</h2>
+<h3>Requisitos</h3>
+<ul>
+  <li>Docker Desktop (o Docker Engine con Compose).</li>
+  <li>Java 26 y Maven, para ejecutar pruebas fuera de Docker.</li>
+  <li>Node.js 22, para el frontend y las pruebas E2E de interfaz.</li>
+</ul>
+<h3>Pasos</h3>
+<pre>git clone https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito.git
+cd Credit-Platform-plataforma-de-cr-dito
+
+./scripts/create-local-env.sh     # genera .env.local con secretos locales
+./scripts/start-stack.sh          # levanta servicios, bases y monitoreo
+./scripts/set-demo-password.sh    # sincroniza la contraseña de los usuarios demo
+
+set -a &amp;&amp; source .env.local &amp;&amp; set +a
+./scripts/smoke-test.sh           # verifica el flujo completo</pre>
+<table>
+  <tr><th>Recurso</th><th>URL</th></tr>
+  <tr><td>Frontend</td><td><code>http://localhost:8088</code></td></tr>
+  <tr><td>Gateway</td><td><code>http://localhost:8080</code></td></tr>
+  <tr><td>Swagger (auth)</td><td><code>http://localhost:8081/swagger-ui/index.html</code></td></tr>
+  <tr><td>Salud</td><td><code>http://localhost:8080/actuator/health</code></td></tr>
+</table>
+
+<h2>17. Mejoras futuras</h2>
+<ul>
+  <li>Enlaces HATEOAS en las respuestas de los recursos principales.</li>
+  <li>Despliegue público del gateway y del frontend.</li>
+  <li>Listado y edición de usuarios desde la API de administración.</li>
+</ul>
+
+<h2>18. Conclusión</h2>
+<p>Credit Platform resuelve un flujo de negocio completo con Spring Boot: APIs REST, seguridad con roles validados en el backend de cada servicio, persistencia en PostgreSQL con migraciones versionadas, validación de entradas, manejo de errores con códigos HTTP correctos, documentación OpenAPI, monitoreo con Actuator y pruebas automatizadas, con evidencia de ejecución de extremo a extremo.</p>
+
+</body>
+</html>

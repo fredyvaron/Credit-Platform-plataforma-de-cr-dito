@@ -69,7 +69,7 @@ Recorrer la tabla sin leer cada fila.
 Cuerpo válido de ejemplo (cambiar `documentNumber` cada vez que grabes):
 ```json
 { "documentNumber": "900000123", "fullName": "Ana Perez", "email": "ana.perez@example.com",
-  "phone": "+573001234567", "officeId": 1, "birthDate": "1990-05-10", "clientType": "STANDARD" }
+  "phone": "+573001234567", "officeId": 1, "birthDate": "1990-05-10", "clientType": "PERSONA_NATURAL" }
 ```
 > Verificar antes de grabar que `officeId: 1` existe en tu base local.
 
