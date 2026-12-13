@@ -12,6 +12,7 @@ public record EmployeeResponse(
         EmployeeRole role,
         String branchName,
         Long officeId,
+        String officeCode,
         boolean active,
         String deactivatedBy,
         Instant deactivatedAt) {
@@ -24,6 +25,7 @@ public record EmployeeResponse(
                 employee.getRole(),
                 employee.getBranchName(),
                 employee.getOfficeId(),
+                employee.getOfficeCode(),
                 employee.isActive(),
                 employee.getDeactivatedBy(),
                 employee.getDeactivatedAt());

@@ -1,6 +1,8 @@
 package com.fredy.credits_service.controller;
 
+import com.fredy.credits_service.client.RiskEvaluationDetail;
 import com.fredy.credits_service.dto.ApproveCreditRequest;
+import com.fredy.credits_service.dto.CorrectCreditRequest;
 import com.fredy.credits_service.dto.CoDebtorRequest;
 import com.fredy.credits_service.dto.ComplianceReviewRequest;
 import com.fredy.credits_service.dto.CreateCreditRequest;
@@ -39,20 +41,28 @@ public class CreditRequestController {
     }
 
     @GetMapping
-    public List<CreditResponse> getAll() {
-        return service.findAll().stream().map(CreditResponse::from).toList();
+    public List<CreditResponse> getAll(@AuthenticationPrincipal Jwt jwt) {
+        return service.findAll(jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode"))
+                .stream().map(CreditResponse::from).toList();
     }
 
     @GetMapping("/{id}")
-    public CreditResponse getOne(@PathVariable Long id) {
-        return CreditResponse.detail(service.findDetail(id));
+    public CreditResponse getOne(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return CreditResponse.detail(service.findDetail(
+                id, jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode")));
     }
 
     @PostMapping
     public CreditResponse create(
             @Valid @RequestBody CreateCreditRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal Jwt jwt) {
-        return CreditResponse.from(service.create(request, jwt.getSubject()));
+        return CreditResponse.from(service.create(
+                request,
+                jwt.getSubject(),
+                jwt.getClaimAsString("role"),
+                jwt.getClaimAsString("officeCode"),
+                idempotencyKey));
     }
 
     @PostMapping("/{id}/approve")
@@ -73,7 +83,29 @@ public class CreditRequestController {
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt) {
         return CreditResponse.from(service.retryRiskEvaluation(
-                id, jwt.getSubject(), jwt.getClaimAsString("role")));
+                id, jwt.getSubject(), jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode")));
+    }
+
+    @PostMapping("/{id}/resubmit-risk")
+    public CreditResponse resubmitAfterCorrection(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CorrectCreditRequest request) {
+        return CreditResponse.from(service.resubmitAfterCorrection(
+                id, request, jwt.getSubject(), jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode")));
+    }
+
+    @GetMapping("/{id}/stage-evaluations")
+    public java.util.List<com.fredy.credits_service.client.StageEvaluationResult> stageEvaluations(
+            @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.stageEvaluations(
+                id, jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode"));
+    }
+
+    @GetMapping("/{id}/risk-evaluation")
+    public RiskEvaluationDetail riskEvaluation(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.riskEvaluationDetail(
+                id, jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode"));
     }
 
     @PostMapping("/{id}/co-debtor")
@@ -121,8 +153,10 @@ public class CreditRequestController {
     }
 
     @GetMapping("/{id}/documents")
-    public List<CreditDocumentResponse> documents(@PathVariable Long id) {
-        return documentService.list(id).stream().map(CreditDocumentResponse::from).toList();
+    public List<CreditDocumentResponse> documents(
+            @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return documentService.list(id, jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode"))
+                .stream().map(CreditDocumentResponse::from).toList();
     }
 
     @PostMapping(value = "/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -132,14 +166,22 @@ public class CreditRequestController {
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal Jwt jwt) {
         return CreditDocumentResponse.from(
-                documentService.upload(id, type, file, jwt.getSubject()));
+                documentService.upload(
+                        id,
+                        type,
+                        file,
+                        jwt.getSubject(),
+                        jwt.getClaimAsString("role"),
+                        jwt.getClaimAsString("officeCode")));
     }
 
     @GetMapping("/{id}/documents/{documentId}")
     public ResponseEntity<byte[]> downloadDocument(
             @PathVariable Long id,
-            @PathVariable UUID documentId) {
-        CreditDocumentContent content = documentService.download(id, documentId);
+            @PathVariable UUID documentId,
+            @AuthenticationPrincipal Jwt jwt) {
+        CreditDocumentContent content = documentService.download(
+                id, documentId, jwt.getClaimAsString("role"), jwt.getClaimAsString("officeCode"));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(content.mediaType()))
                 .cacheControl(CacheControl.noStore())

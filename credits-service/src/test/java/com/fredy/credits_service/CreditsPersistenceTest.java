@@ -86,7 +86,9 @@ class CreditsPersistenceTest {
             credit.setTermMonths(12);
             credit.setStatus(CreditStatus.UNDER_RISK_REVIEW);
             credit.setCreatedBy("asesor");
-            credit.setRiskScore(70);
+            credit.setRiskScore(780);
+            credit.setRiskGroup("GR2");
+            credit.setRiskEvaluationId(1L);
             credit.setRiskResult("APPROVED");
             credit.setClientRiskLevel("MEDIUM");
             credit.setOfficeId(1L);
@@ -123,8 +125,32 @@ class CreditsPersistenceTest {
             credit.setFinalDueDate(preview.finalDueDate());
             CreditRequest saved = repository.saveAndFlush(credit);
 
-            CreditRequest approved = service.approve(
-                    saved.getId(), "analista", "ANALISTA_RIESGOS", null, null);
+            // Aprobar consulta clients y risks (reglas de la etapa); aquí se simulan y se aprueba
+            // dentro de una transacción real, como lo hace el proxy del servicio.
+            com.fredy.credits_service.client.ClientDirectoryClient clients =
+                    org.mockito.Mockito.mock(com.fredy.credits_service.client.ClientDirectoryClient.class);
+            org.mockito.Mockito.when(clients.findById(1L)).thenReturn(new com.fredy.credits_service.client.ClientInfo(
+                    1L, "STANDARD", 1L, LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
+            com.fredy.credits_service.client.RiskServiceClient risks =
+                    org.mockito.Mockito.mock(com.fredy.credits_service.client.RiskServiceClient.class);
+            org.mockito.Mockito.when(risks.evaluateStage(org.mockito.ArgumentMatchers.any())).thenReturn(
+                    new com.fredy.credits_service.client.StageEvaluationResult(1L, saved.getId(), "APPROVAL", "PASS",
+                            java.util.List.of(), 1L, 1, "GR2", 780, "analista", "ANALISTA_RIESGOS", null,
+                            java.util.List.of()));
+            CreditRequestService withStubs = new CreditRequestService(
+                    repository,
+                    clients,
+                    context.getBean(com.fredy.credits_service.client.OfficeDirectoryClient.class),
+                    risks,
+                    context.getBean(com.fredy.credits_service.client.PolicyRuleClient.class),
+                    calculator,
+                    context.getBean(com.fredy.credits_service.service.BankAccountEncryptionService.class),
+                    context.getBean(com.fredy.credits_service.repository.CreditDocumentRepository.class),
+                    context.getBean(com.fredy.credits_service.service.CreditMetrics.class));
+            CreditRequest approved = new org.springframework.transaction.support.TransactionTemplate(
+                    context.getBean(org.springframework.transaction.PlatformTransactionManager.class))
+                    .execute(status -> withStubs.approve(
+                            saved.getId(), "analista", "ANALISTA_RIESGOS", null, null));
 
             assertEquals(CreditStatus.APPROVED, approved.getStatus());
             assertTrue(approved.getPlanFrozenAt() != null);
@@ -172,6 +198,36 @@ class CreditsPersistenceTest {
             assertEquals(0, new BigDecimal("4900.00").compareTo(restored.getNetDisbursementAmount()));
             assertEquals("income.pdf", restoredDocument.getOriginalFilename());
             assertEquals(savedCredit.getId(), restoredDocument.getCreditId());
+        }
+    }
+
+    /** Regresión defecto 2: el índice único evita dos filas con la misma Idempotency-Key. */
+    @Test
+    void idempotencyKeyUniqueIndexRejectsDuplicateRows() {
+        try (ConfigurableApplicationContext context = start(true)) {
+            CreditRequestRepository repository = context.getBean(CreditRequestRepository.class);
+
+            CreditRequest first = new CreditRequest();
+            first.setClientId(1L);
+            first.setRequestedAmount(new BigDecimal("1500.00"));
+            first.setTermMonths(12);
+            first.setStatus(CreditStatus.CREATED);
+            first.setCreatedBy("asesor");
+            first.setIdempotencyKey("dup-key");
+            repository.saveAndFlush(first);
+
+            CreditRequest duplicate = new CreditRequest();
+            duplicate.setClientId(1L);
+            duplicate.setRequestedAmount(new BigDecimal("1500.00"));
+            duplicate.setTermMonths(12);
+            duplicate.setStatus(CreditStatus.CREATED);
+            duplicate.setCreatedBy("asesor");
+            duplicate.setIdempotencyKey("dup-key");
+
+            assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(duplicate));
+            assertEquals(1, repository.findAll().stream()
+                    .filter(credit -> "dup-key".equals(credit.getIdempotencyKey()))
+                    .count());
         }
     }
 

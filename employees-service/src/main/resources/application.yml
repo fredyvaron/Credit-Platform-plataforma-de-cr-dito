@@ -11,7 +11,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
         format_sql: true
@@ -24,12 +24,21 @@ app:
     issuer: ${JWT_ISSUER:auth-service}
   services:
     offices-url: ${OFFICES_SERVICE_URL:http://localhost:8087}
+  internal:
+    token: ${INTERNAL_SERVICE_TOKEN:}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
 logging:
   pattern:

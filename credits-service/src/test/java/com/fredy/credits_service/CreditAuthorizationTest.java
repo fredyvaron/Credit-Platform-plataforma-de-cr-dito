@@ -14,18 +14,24 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,12 +57,52 @@ class CreditAuthorizationTest {
     private CreditDocumentService documentService;
 
     @Test
-    void authenticatedUserCanReadCreditDetail() throws Exception {
-        when(service.findDetail(1L)).thenReturn(new CreditRequest());
+    void creditDetailIsScopedWithRoleAndOfficeFromToken() throws Exception {
+        when(service.findDetail(1L, "CAJERO", "CENTRAL")).thenReturn(new CreditRequest());
 
         mockMvc.perform(get("/api/credits/1")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("CAJERO"))))
+                        .with(jwt().jwt(token -> token.claim("role", "CAJERO").claim("officeCode", "CENTRAL"))
+                                .authorities(new SimpleGrantedAuthority("CAJERO"))))
                 .andExpect(status().isOk());
+
+        verify(service).findDetail(1L, "CAJERO", "CENTRAL");
+    }
+
+    @Test
+    void creditDetailOutsideOfficeIsForbidden() throws Exception {
+        when(service.findDetail(1L, "CAJERO", "NORTE")).thenThrow(
+                new ResponseStatusException(HttpStatus.FORBIDDEN, "La solicitud pertenece a otra oficina"));
+
+        mockMvc.perform(get("/api/credits/1")
+                        .with(jwt().jwt(token -> token.claim("role", "CAJERO").claim("officeCode", "NORTE"))
+                                .authorities(new SimpleGrantedAuthority("CAJERO"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void creditListIsScopedWithRoleAndOfficeFromToken() throws Exception {
+        when(service.findAll("ASESOR_COMERCIAL", "CENTRAL")).thenReturn(java.util.List.of());
+
+        mockMvc.perform(get("/api/credits")
+                        .with(jwt().jwt(token -> token.claim("role", "ASESOR_COMERCIAL").claim("officeCode", "CENTRAL"))
+                                .authorities(new SimpleGrantedAuthority("ASESOR_COMERCIAL"))))
+                .andExpect(status().isOk());
+
+        verify(service).findAll("ASESOR_COMERCIAL", "CENTRAL");
+    }
+
+    @Test
+    void humanResourcesCannotReadCredits() throws Exception {
+        mockMvc.perform(get("/api/credits")
+                        .with(jwt().jwt(token -> token.claim("role", "ADMINISTRADOR_RRHH"))
+                                .authorities(new SimpleGrantedAuthority("ADMINISTRADOR_RRHH"))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/credits/1/documents")
+                        .with(jwt().jwt(token -> token.claim("role", "ADMINISTRADOR_RRHH"))
+                                .authorities(new SimpleGrantedAuthority("ADMINISTRADOR_RRHH"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(service, documentService);
     }
 
     @Test
@@ -70,10 +116,12 @@ class CreditAuthorizationTest {
         mockMvc.perform(get("/api/credits/1/documents"))
                 .andExpect(status().isUnauthorized());
 
-        when(documentService.list(1L)).thenReturn(java.util.List.of());
+        when(documentService.list(1L, "AUDITOR", null)).thenReturn(java.util.List.of());
         mockMvc.perform(get("/api/credits/1/documents")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("AUDITOR"))))
+                        .with(jwt().jwt(token -> token.claim("role", "AUDITOR"))
+                                .authorities(new SimpleGrantedAuthority("AUDITOR"))))
                 .andExpect(status().isOk());
+        verify(documentService).list(1L, "AUDITOR", null);
     }
 
     @Test
@@ -91,7 +139,9 @@ class CreditAuthorizationTest {
                 eq(1L),
                 eq(com.fredy.credits_service.entity.CreditDocumentType.INCOME_PROOF),
                 any(),
-                anyString())).thenReturn(document);
+                anyString(),
+                nullable(String.class),
+                nullable(String.class))).thenReturn(document);
         MockMultipartFile file = new MockMultipartFile(
                 "file", "income.pdf", "application/pdf", new byte[] {1, 2, 3});
 
@@ -121,7 +171,8 @@ class CreditAuthorizationTest {
 
     @Test
     void salesUserCanCreate() throws Exception {
-        when(service.create(any(CreateCreditRequest.class), anyString()))
+        when(service.create(any(CreateCreditRequest.class), anyString(), nullable(String.class),
+                nullable(String.class), nullable(String.class)))
                 .thenReturn(new CreditRequest());
 
         mockMvc.perform(post("/api/credits")
@@ -129,6 +180,23 @@ class CreditAuthorizationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validCredit()))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void createForwardsIdempotencyKeyFromHeader() throws Exception {
+        when(service.create(any(CreateCreditRequest.class), anyString(), nullable(String.class),
+                nullable(String.class), eq("create-key-1")))
+                .thenReturn(new CreditRequest());
+
+        mockMvc.perform(post("/api/credits")
+                        .header("Idempotency-Key", "create-key-1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ASESOR_COMERCIAL")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validCredit()))
+                .andExpect(status().isOk());
+
+        verify(service).create(any(CreateCreditRequest.class), anyString(), nullable(String.class),
+                nullable(String.class), eq("create-key-1"));
     }
 
     @Test
@@ -176,7 +244,7 @@ class CreditAuthorizationTest {
 
     @Test
     void salesUserCanRetryRisk() throws Exception {
-        when(service.retryRiskEvaluation(eq(1L), any(), any())).thenReturn(new CreditRequest());
+        when(service.retryRiskEvaluation(eq(1L), any(), any(), nullable(String.class))).thenReturn(new CreditRequest());
 
         mockMvc.perform(post("/api/credits/1/retry-risk")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ASESOR_COMERCIAL"))))
@@ -220,6 +288,42 @@ class CreditAuthorizationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"decision\":\"APPROVED\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlySalesUserCanResubmitCorrectedCredit() throws Exception {
+        String body = "{\"monthlyIncome\":1800000,\"reason\":\"Ingreso mal digitado\"}";
+        for (String role : List.of("GERENTE_RIESGO", "ANALISTA_CREDITO", "CAJERO")) {
+            mockMvc.perform(post("/api/credits/1/resubmit-risk")
+                            .with(jwt().authorities(new SimpleGrantedAuthority(role)))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isForbidden());
+        }
+        when(service.resubmitAfterCorrection(eq(1L), any(), nullable(String.class), nullable(String.class), nullable(String.class)))
+                .thenReturn(new CreditRequest());
+        mockMvc.perform(post("/api/credits/1/resubmit-risk")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ASESOR_COMERCIAL")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/credits/1/resubmit-risk")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ASESOR_COMERCIAL")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"monthlyIncome\":1800000}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void riskEvaluationDetailPassesRoleAndOfficeFromToken() throws Exception {
+        when(service.riskEvaluationDetail(1L, "GERENTE_SUCURSAL", "CENTRAL")).thenReturn(null);
+
+        mockMvc.perform(get("/api/credits/1/risk-evaluation")
+                        .with(jwt().jwt(token -> token.claim("role", "GERENTE_SUCURSAL").claim("officeCode", "CENTRAL"))
+                                .authorities(new SimpleGrantedAuthority("GERENTE_SUCURSAL"))))
+                .andExpect(status().isOk());
+
+        verify(service).riskEvaluationDetail(1L, "GERENTE_SUCURSAL", "CENTRAL");
     }
 
     @Test

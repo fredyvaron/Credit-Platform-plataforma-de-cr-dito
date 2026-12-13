@@ -1,6 +1,7 @@
 package com.fredy.employees_service.service;
 
 import com.fredy.employees_service.client.OfficeDirectoryClient;
+import com.fredy.employees_service.client.OfficeInfo;
 import com.fredy.employees_service.dto.EmployeeRequest;
 import com.fredy.employees_service.entity.Employee;
 import com.fredy.employees_service.entity.EmployeeRole;
@@ -27,9 +28,10 @@ public class EmployeeService {
 
     public Employee create(EmployeeRequest request) {
         validateAssignableRole(request.role());
-        officeDirectory.requireExists(request.officeId());
+        OfficeInfo office = officeDirectory.findById(request.officeId());
         Employee employee = new Employee();
         applyRequest(employee, request);
+        employee.setOfficeCode(office.code());
         return repository.save(employee);
     }
 
@@ -38,8 +40,9 @@ public class EmployeeService {
         if (employee.getRole() != request.role()) {
             validateAssignableRole(request.role());
         }
-        officeDirectory.requireExists(request.officeId());
+        OfficeInfo office = officeDirectory.findById(request.officeId());
         applyRequest(employee, request);
+        employee.setOfficeCode(office.code());
         return repository.save(employee);
     }
 
@@ -55,7 +58,7 @@ public class EmployeeService {
         return repository.save(employee);
     }
 
-    private Employee findById(Long id) {
+    public Employee findById(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Empleado no encontrado"));

@@ -99,6 +99,33 @@ class PolicyAuthorizationTest {
     }
 
     @Test
+    void activeRulesAreOnlyForInternalServices() throws Exception {
+        when(service.activeRules()).thenReturn(
+                new com.fredy.policies_service.dto.ActivePolicyRulesResponse(1L, 1, List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/api/policies/active/rules")
+                        .header(InternalServiceAuthFilter.HEADER, INTERNAL_TOKEN))
+                .andExpect(status().isOk());
+        for (String role : List.of("GERENTE_RIESGO", "ANALISTA_RIESGOS", "ASESOR_COMERCIAL")) {
+            mockMvc.perform(get("/api/policies/active/rules")
+                            .with(jwt().authorities(new SimpleGrantedAuthority(role))))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void policyReadersCanListVariables() throws Exception {
+        when(service.variables()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/policies/variables")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("AUDITOR"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/policies/variables")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ASESOR_COMERCIAL"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void internalServicesCanUsePolicySnapshotAndApprovalRule() throws Exception {
         when(service.getCurrent()).thenReturn(new RiskPolicy());
 

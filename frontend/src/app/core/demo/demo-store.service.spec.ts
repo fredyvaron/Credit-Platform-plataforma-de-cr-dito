@@ -110,9 +110,15 @@ describe('DemoStore', () => {
       email: 'new@example.com',
       phone: '3001234567',
       officeId: 1,
+      birthDate: '1990-05-17',
+      clientType: 'PERSONA_NATURAL',
     };
     const adviser = session('ASESOR_COMERCIAL');
     const created = store.createClient(request, adviser);
+    expect(created.birthDate).toBe('1990-05-17');
+    expect(() => store.registerClientBirthDate(created.id, '1980-01-01', adviser)).toThrowError(
+      /ya tiene fecha de nacimiento/,
+    );
     expect(created.segment).toBe('STANDARD');
     expect(
       store.updateClientContact(

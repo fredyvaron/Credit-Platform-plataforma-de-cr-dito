@@ -1,6 +1,11 @@
 package com.fredy.policies_service;
 
+import com.fredy.policies_service.dto.RiskGroupRequest;
+import com.fredy.policies_service.entity.MinimumWage;
 import com.fredy.policies_service.entity.PolicyApprovalRule;
+import com.fredy.policies_service.entity.RiskGroup;
+import com.fredy.policies_service.repository.MinimumWageRepository;
+import com.fredy.policies_service.repository.RiskGroupRepository;
 import com.fredy.policies_service.entity.RiskLevel;
 import com.fredy.policies_service.entity.RiskPolicy;
 import com.fredy.policies_service.repository.RiskPolicyRepository;
@@ -10,6 +15,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,6 +50,9 @@ class PoliciesPersistenceTest {
             rule.setPriority(10);
             rule.setActive(true);
             policy.addApprovalRule(rule);
+            first.getBean(com.fredy.policies_service.service.PolicyRuleFactory.class)
+                    .build(PolicyRulesTest.initialRules())
+                    .forEach(policy::addRule);
             repository.saveAndFlush(policy);
 
             assertTrue(repository.findAll().stream()
@@ -70,6 +80,53 @@ class PoliciesPersistenceTest {
             assertEquals(policyName, repository.findAll().getFirst().getPolicyName());
             assertEquals(1, repository.findAll().getFirst().getApprovalRules().size());
             assertEquals(RiskLevel.MEDIUM, repository.findAll().getFirst().getApprovalRules().getFirst().getOfficeRiskLevel());
+            // Las reglas son colecciones lazy: se leen dentro de una transacción, como en el servicio.
+            new org.springframework.transaction.support.TransactionTemplate(
+                    second.getBean(org.springframework.transaction.PlatformTransactionManager.class))
+                    .executeWithoutResult(status -> {
+                        RiskPolicy reloaded = repository.findFirstByActiveTrueOrderByIdDesc().orElseThrow();
+                        assertEquals(java.util.List.of("AGE_MIN_18", "GR_LOW_INCOME"), reloaded.getRules().stream()
+                                .map(com.fredy.policies_service.entity.PolicyRule::getCode).toList());
+                        assertEquals(java.util.List.of("RISK_GROUP", "MONTHLY_INCOME"),
+                                reloaded.getRules().stream().skip(1).findFirst().orElseThrow().getConditions().stream()
+                                        .map(com.fredy.policies_service.entity.PolicyRuleCondition::getVariableCode)
+                                        .toList());
+                        assertEquals("ANALYSIS", reloaded.getRules().iterator().next().getStage());
+                    });
+            assertEquals(11, second.getBean(com.fredy.policies_service.repository.PolicyVariableRepository.class).count());
+        }
+    }
+
+    @Test
+    void referenceDataMigrationSeedsSalariesAndCompleteRiskGroups() {
+        try (ConfigurableApplicationContext context = start(true)) {
+            MinimumWageRepository wages = context.getBean(MinimumWageRepository.class);
+            MinimumWage wage2026 = wages.findByValidYear(2026).orElseThrow();
+            assertEquals(0, new BigDecimal("1750905.00").compareTo(wage2026.getBaseSalary()));
+            assertEquals(0, new BigDecimal("2000000.00").compareTo(wage2026.getSalaryWithTransport()));
+            assertEquals("ACTIVE", wage2026.getStatus());
+            assertEquals("SYSTEM", wage2026.getCreatedBy());
+
+            MinimumWage invalid = new MinimumWage();
+            invalid.setValidYear(2030);
+            invalid.setStatus("ACTIVE");
+            invalid.setBaseSalary(new BigDecimal("2000000.00"));
+            invalid.setSalaryWithTransport(new BigDecimal("1000000.00"));
+            invalid.setCreatedBy("test");
+            invalid.setCreatedAt(Instant.now());
+            assertThrows(DataIntegrityViolationException.class, () -> wages.saveAndFlush(invalid));
+
+            List<RiskGroup> groups = context.getBean(RiskGroupRepository.class).findAllByOrderByCodeAsc();
+            assertEquals(8, groups.size());
+            for (RiskGroupRequest seeded : RiskGroupServiceTest.seededGroups()) {
+                RiskGroup saved = groups.stream()
+                        .filter(group -> group.getCode().equals(seeded.code())).findFirst().orElseThrow();
+                assertEquals(seeded.minScore(), saved.getMinScore());
+                assertEquals(seeded.maxScore(), saved.getMaxScore());
+                assertEquals(seeded.riskLevel(), saved.getRiskLevel());
+                assertEquals(seeded.decision(), saved.getDecision());
+                assertEquals("ACTIVE", saved.getStatus());
+            }
         }
     }
 

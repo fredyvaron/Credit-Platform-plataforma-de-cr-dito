@@ -70,6 +70,19 @@ BRANCH_TOKEN="$(login gerente)"
 CASHIER_TOKEN="$(login cajero)"
 
 stamp="$(date +%s)-$$"
+# Documento único cuyo score en el buró simulado cae en GR3 (601-720, riesgo MEDIUM con los grupos
+# por defecto). Replica SimulatedBureauClient: SHA-256 del documento normalizado, primeros 4 bytes.
+document="$(python3 -c '
+import hashlib, sys
+base = sys.argv[1].replace("-", "").upper()
+for n in range(100000):
+    doc = f"SMOKE{base}{n}"
+    value = int.from_bytes(hashlib.sha256(doc.encode()).digest()[:4], "big")
+    score = 0 if value % 20 == 0 else 150 + value % 850
+    if 601 <= score <= 720:
+        print(doc)
+        break
+' "${stamp}")"
 office_code="CENTRAL"
 
 echo "2/7 resolve demo central office"
@@ -83,7 +96,7 @@ call PUT /api/policies/current "${RISK_TOKEN}" \
 
 echo "4/7 create client assigned to the office"
 client_id="$(call POST /api/clients "${SALES_TOKEN}" \
-  "{\"documentNumber\":\"SMOKE-${stamp}\",\"fullName\":\"Smoke Test\",\"email\":\"smoke-${stamp}@example.test\",\"phone\":\"5550000\",\"segment\":\"STANDARD\",\"officeId\":${office_id}}" \
+  "{\"documentNumber\":\"${document}\",\"fullName\":\"Smoke Test\",\"email\":\"smoke-${stamp}@example.test\",\"phone\":\"5550000\",\"segment\":\"STANDARD\",\"officeId\":${office_id},\"clientType\":\"PERSONA_NATURAL\",\"birthDate\":\"1990-05-15\"}" \
   | json_field id)"
 
 echo "5/7 create credit, evaluate risk and resolve approval rule"

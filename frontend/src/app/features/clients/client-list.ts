@@ -48,6 +48,8 @@ export class ClientList implements OnInit {
   readonly pageSize = signal(10);
 
   readonly canCreate = computed(() => can(this.auth.role(), 'clients:create'));
+  readonly canReviewIdentity = computed(() => can(this.auth.role(), 'clients:identityAuditRead'));
+  readonly identityReview = signal(false);
   readonly filtered = computed(() => {
     const term = this.search().trim().toLowerCase();
     return [...this.clients()]
@@ -72,7 +74,9 @@ export class ClientList implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     forkJoin({
-      clients: this.clientsApi.list(),
+      clients: this.identityReview()
+        ? this.clientsApi.identityReviewCandidates()
+        : this.clientsApi.list(),
       offices: this.officesApi.list(),
     }).subscribe({
       next: ({ clients, offices }) => {
@@ -102,6 +106,12 @@ export class ClientList implements OnInit {
           this.snackBar.open('Cliente creado.', 'Cerrar', { duration: 3500 });
         }
       });
+  }
+
+  toggleIdentityReview(): void {
+    this.identityReview.update((value) => !value);
+    this.pageIndex.set(0);
+    this.load();
   }
 
   onSearch(event: Event): void {

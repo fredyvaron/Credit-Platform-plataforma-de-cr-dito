@@ -1,0 +1,215 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-policy-variables
+      author: fredy
+      changes:
+        - createTable:
+            tableName: policy_variables
+            columns:
+              - column:
+                  name: code
+                  type: VARCHAR(40)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: label
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: data_type
+                  type: VARCHAR(10)
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE policy_variables ADD CONSTRAINT ck_policy_variables_type CHECK (data_type IN ('NUMBER', 'TEXT'))
+        - sql:
+            sql: >
+              INSERT INTO policy_variables (code, label, data_type) VALUES
+              ('CLIENT_TYPE', 'Tipo de cliente (PERSONA_NATURAL / PERSONA_JURIDICA)', 'TEXT'),
+              ('APPLICANT_AGE', 'Edad del solicitante en años cumplidos', 'NUMBER'),
+              ('RISK_GROUP', 'Grupo de riesgo (GR0 a GR7)', 'TEXT'),
+              ('BUREAU_SCORE', 'Puntaje de buró (0 a 999)', 'NUMBER'),
+              ('MONTHLY_INCOME', 'Ingreso mensual declarado del solicitante', 'NUMBER'),
+              ('REQUESTED_AMOUNT', 'Monto solicitado', 'NUMBER'),
+              ('TERM_MONTHS', 'Plazo en meses', 'NUMBER')
+
+  - changeSet:
+      id: 011-policy-rules
+      author: fredy
+      changes:
+        - createTable:
+            tableName: policy_rules
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: policy_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_policy_rules_policy
+                    references: risk_policies(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: message
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: action
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: policy_rules
+            columnNames: policy_id, code
+            constraintName: uk_policy_rules_policy_code
+        - sql:
+            sql: ALTER TABLE policy_rules ADD CONSTRAINT ck_policy_rules_action CHECK (action IN ('RETURN_FOR_CORRECTION'))
+        - createTable:
+            tableName: policy_rule_conditions
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: rule_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_policy_rule_conditions_rule
+                    references: policy_rules(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: variable_code
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_policy_rule_conditions_variable
+                    references: policy_variables(code)
+              - column:
+                  name: operator
+                  type: VARCHAR(5)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: literal_value
+                  type: VARCHAR(500)
+              - column:
+                  name: reference_code
+                  type: VARCHAR(40)
+              - column:
+                  name: multiplier
+                  type: NUMERIC(9,4)
+        - sql:
+            sql: ALTER TABLE policy_rule_conditions ADD CONSTRAINT ck_policy_rule_conditions_operator CHECK (operator IN ('LT', 'LTE', 'GT', 'GTE', 'EQ', 'IN'))
+        - sql:
+            sql: >
+              ALTER TABLE policy_rule_conditions ADD CONSTRAINT ck_policy_rule_conditions_value CHECK (
+              (literal_value IS NOT NULL AND reference_code IS NULL AND multiplier IS NULL)
+              OR (literal_value IS NULL AND reference_code = 'MINIMUM_WAGE_BASE' AND multiplier > 0))
+
+  - changeSet:
+      id: 012-seed-initial-policy-rules
+      author: fredy
+      comment: Agrega las reglas iniciales a la política activa, si existe. En una instalación limpia no inserta nada.
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO policy_rules (policy_id, position, code, name, message, action)
+              SELECT id, 0, 'AGE_MIN_18', 'Edad mínima del solicitante',
+              'El solicitante debe tener al menos 18 años. Verifique la fecha de nacimiento registrada.',
+              'RETURN_FOR_CORRECTION'
+              FROM risk_policies WHERE active = TRUE
+        - sql:
+            sql: >
+              INSERT INTO policy_rules (policy_id, position, code, name, message, action)
+              SELECT id, 1, 'GR_LOW_INCOME', 'Grupo de riesgo con ingreso bajo',
+              'Cliente en grupo de riesgo GR0, GR4, GR5 o GR6 con ingreso inferior a 1 salario mínimo. Verifique el ingreso declarado.',
+              'RETURN_FOR_CORRECTION'
+              FROM risk_policies WHERE active = TRUE
+        - sql:
+            sql: >
+              INSERT INTO policy_rule_conditions (rule_id, position, variable_code, operator, literal_value)
+              SELECT r.id, 0, 'CLIENT_TYPE', 'EQ', 'PERSONA_NATURAL'
+              FROM policy_rules r JOIN risk_policies p ON p.id = r.policy_id
+              WHERE p.active = TRUE AND r.code = 'AGE_MIN_18'
+        - sql:
+            sql: >
+              INSERT INTO policy_rule_conditions (rule_id, position, variable_code, operator, literal_value)
+              SELECT r.id, 1, 'APPLICANT_AGE', 'LT', '18'
+              FROM policy_rules r JOIN risk_policies p ON p.id = r.policy_id
+              WHERE p.active = TRUE AND r.code = 'AGE_MIN_18'
+        - sql:
+            sql: >
+              INSERT INTO policy_rule_conditions (rule_id, position, variable_code, operator, literal_value)
+              SELECT r.id, 0, 'RISK_GROUP', 'IN', 'GR0,GR4,GR5,GR6'
+              FROM policy_rules r JOIN risk_policies p ON p.id = r.policy_id
+              WHERE p.active = TRUE AND r.code = 'GR_LOW_INCOME'
+        - sql:
+            sql: >
+              INSERT INTO policy_rule_conditions (rule_id, position, variable_code, operator, reference_code, multiplier)
+              SELECT r.id, 1, 'MONTHLY_INCOME', 'LT', 'MINIMUM_WAGE_BASE', 1.0000
+              FROM policy_rules r JOIN risk_policies p ON p.id = r.policy_id
+              WHERE p.active = TRUE AND r.code = 'GR_LOW_INCOME'
+
+  - changeSet:
+      id: 013-add-gr7-to-low-income-rule
+      author: fredy
+      comment: Incluye GR7 (riesgo crítico) en la regla GR_LOW_INCOME de la política activa.
+      changes:
+        - sql:
+            sql: >
+              UPDATE policy_rule_conditions SET literal_value = 'GR0,GR4,GR5,GR6,GR7'
+              WHERE variable_code = 'RISK_GROUP' AND literal_value = 'GR0,GR4,GR5,GR6'
+              AND rule_id IN (SELECT r.id FROM policy_rules r JOIN risk_policies p ON p.id = r.policy_id
+              WHERE p.active = TRUE AND r.code = 'GR_LOW_INCOME')
+        - sql:
+            sql: >
+              UPDATE policy_rules SET message = 'Cliente en grupo de riesgo GR0, GR4, GR5, GR6 o GR7 con ingreso inferior a 1 salario mínimo. Verifique el ingreso declarado.'
+              WHERE code = 'GR_LOW_INCOME' AND policy_id IN (SELECT id FROM risk_policies WHERE active = TRUE)
+
+  - changeSet:
+      id: 014-audit-rules-seeded-by-migration
+      author: fredy
+      comment: Deja constancia en la auditoría de que las migraciones 012 y 013 agregaron reglas a la versión activa sin crear una versión nueva.
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO policy_audit_events (policy_id, version, action, actor, reason, created_at)
+              SELECT p.id, COALESCE(p.revision, 1), 'RULES_SEEDED', 'SYSTEM',
+              'Migraciones 012 y 013: se agregaron las reglas AGE_MIN_18 y GR_LOW_INCOME (GR0, GR4, GR5, GR6, GR7) a esta versión sin crear una revisión nueva.',
+              CURRENT_TIMESTAMP
+              FROM risk_policies p
+              WHERE p.active = TRUE AND EXISTS (SELECT 1 FROM policy_rules r WHERE r.policy_id = p.id)

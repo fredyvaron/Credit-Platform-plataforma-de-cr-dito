@@ -121,7 +121,8 @@ export class CreditList implements OnInit {
     if (credit.riskScore === null) {
       return 'Sin evaluar';
     }
-    return `${credit.riskScore} · ${RISK_RESULT_LABELS[credit.riskResult ?? ''] ?? '—'}`;
+    const group = credit.riskGroup ? `${credit.riskGroup} · ` : '';
+    return `${group}${credit.riskScore} · ${RISK_RESULT_LABELS[credit.riskResult ?? ''] ?? '—'}`;
   }
 
   statusClass(status: CreditStatus): string {

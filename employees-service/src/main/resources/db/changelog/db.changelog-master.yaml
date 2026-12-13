@@ -62,3 +62,14 @@ databaseChangeLog:
               - column:
                   name: deactivated_at
                   type: TIMESTAMP WITH TIME ZONE
+
+  - changeSet:
+      id: 004-add-office-code
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: employees
+            columns:
+              - column:
+                  name: office_code
+                  type: VARCHAR(50)

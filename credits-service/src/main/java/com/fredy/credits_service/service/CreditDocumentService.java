@@ -3,6 +3,7 @@ package com.fredy.credits_service.service;
 import com.fredy.credits_service.dto.CreditDocumentContent;
 import com.fredy.credits_service.entity.CreditDocument;
 import com.fredy.credits_service.entity.CreditDocumentType;
+import com.fredy.credits_service.entity.CreditRequest;
 import com.fredy.credits_service.repository.CreditDocumentRepository;
 import com.fredy.credits_service.repository.CreditRequestRepository;
 import org.springframework.http.HttpStatus;
@@ -38,8 +39,8 @@ public class CreditDocumentService {
     }
 
     @Transactional(readOnly = true)
-    public List<CreditDocument> list(Long creditId) {
-        requireCredit(creditId);
+    public List<CreditDocument> list(Long creditId, String role, String officeCode) {
+        requireCredit(creditId, role, officeCode);
         return documentRepository.findAllByCreditIdOrderByUploadedAtDesc(creditId);
     }
 
@@ -48,8 +49,10 @@ public class CreditDocumentService {
             Long creditId,
             CreditDocumentType type,
             MultipartFile file,
-            String username) {
-        requireCredit(creditId);
+            String username,
+            String role,
+            String officeCode) {
+        requireCredit(creditId, role, officeCode);
         if (type == null || file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seleccione un archivo válido");
         }
@@ -95,8 +98,9 @@ public class CreditDocumentService {
     }
 
     @Transactional(readOnly = true)
-    public CreditDocumentContent download(Long creditId, UUID documentId) {
-        requireCredit(creditId);
+    public CreditDocumentContent download(
+            Long creditId, UUID documentId, String role, String officeCode) {
+        requireCredit(creditId, role, officeCode);
         CreditDocument document = documentRepository.findByIdAndCreditId(documentId, creditId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Documento no encontrado"));
@@ -106,10 +110,11 @@ public class CreditDocumentService {
                 storage.read(documentId));
     }
 
-    private void requireCredit(Long creditId) {
-        if (!creditRepository.existsById(creditId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no encontrada");
-        }
+    private void requireCredit(Long creditId, String role, String officeCode) {
+        CreditRequest credit = creditRepository.findById(creditId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Solicitud no encontrada"));
+        OfficeAccess.requireAccess(credit.getOfficeCode(), role, officeCode);
     }
 
     private String safeFilename(String originalFilename) {

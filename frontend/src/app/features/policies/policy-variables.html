@@ -1,0 +1,151 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <a mat-button routerLink="/policies/rules" class="back-link">Volver a reglas</a>
+      <h1>Variables de las reglas</h1>
+      <p>
+        <strong>Dato de la solicitud</strong>: lo envía la solicitud de crédito.
+        <strong>Calculada por el sistema</strong>: la calcula el servicio de riesgos (edad, grupo y score de buró).
+        <strong>Fórmula</strong>: operación aritmética (+ − × ÷, MIN, MAX) sobre las anteriores.
+        No se admiten consultas SQL: un dato nuevo de origen requiere desarrollo.
+      </p>
+    </div>
+    @if (canWrite() && editingCode() === null && !loading()) {
+      <div class="page-actions">
+        <button mat-flat-button color="primary" type="button" (click)="startCreate()">Nueva fórmula</button>
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="panel loading-state" role="status">
+      <mat-spinner diameter="30" aria-label="Cargando variables" />
+      <span>Cargando variables…</span>
+    </div>
+  } @else if (error(); as message) {
+    <div class="panel error-state" role="alert">
+      <strong>No fue posible cargar las variables</strong>
+      <span>{{ message }}</span>
+      <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+    </div>
+  } @else {
+    @if (editingCode() !== null) {
+      <form class="panel form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <h2 class="full">{{ editingCode() === '' ? 'Nueva fórmula' : 'Editar ' + editingCode() }}</h2>
+        <mat-form-field appearance="outline">
+          <mat-label>Código</mat-label>
+          <input matInput formControlName="code" maxlength="40" required />
+          <mat-hint>Mayúsculas, números y guion bajo, p. ej. LOAN_TO_INCOME.</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Nombre</mat-label>
+          <input matInput formControlName="label" maxlength="150" required />
+        </mat-form-field>
+        @if (formulaEditable()) {
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Fórmula</mat-label>
+            <input matInput formControlName="expression" maxlength="1000" required />
+            <mat-hint>Ejemplo: REQUESTED_AMOUNT / (MONTHLY_INCOME * 12). Si falta un dato o divide por cero, no tiene valor.</mat-hint>
+          </mat-form-field>
+          <div class="full">
+            @for (variable of formulaCandidates(); track variable.code) {
+              <button mat-button type="button" (click)="insert(variable.code)" [title]="variable.label">
+                {{ variable.code }}
+              </button>
+            }
+          </div>
+          <mat-form-field appearance="outline">
+            <mat-label>Etapas en que tiene valor</mat-label>
+            <mat-select formControlName="stages" multiple required>
+              @for (stage of stages; track stage) {
+                <mat-option [value]="stage">{{ stageLabels[stage] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline">
+          <mat-label>Estado</mat-label>
+          <mat-select formControlName="status">
+            <mat-option value="ACTIVE">Activa</mat-option>
+            <mat-option value="INACTIVE">Inactiva</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Descripción</mat-label>
+          <textarea matInput formControlName="description" maxlength="500"></textarea>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Motivo del cambio</mat-label>
+          <textarea matInput formControlName="changeReason" maxlength="1000" required></textarea>
+        </mat-form-field>
+        @if (formError(); as message) {
+          <div class="error-state full" role="alert">{{ message }}</div>
+        }
+        <div class="full">
+          <button mat-flat-button color="primary" type="submit" [disabled]="saving()">Guardar</button>
+          <button mat-button type="button" (click)="cancel()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    <div class="panel table-shell">
+      <table>
+        <thead>
+          <tr>
+            <th>Variable</th>
+            <th>Origen</th>
+            <th>Tipo</th>
+            <th>Etapas</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (variable of variables(); track variable.code) {
+            <tr>
+              <td>
+                <strong>{{ variable.label }}</strong> <small>({{ variable.code }})</small>
+                @if (variable.expression) {
+                  <div><code>{{ variable.expression }}</code></div>
+                }
+                @if (variable.description) {
+                  <div>{{ variable.description }}</div>
+                }
+              </td>
+              <td>{{ sourceLabels[variable.sourceType] ?? variable.sourceType }}</td>
+              <td>{{ variable.dataType === 'NUMBER' ? 'Número' : 'Texto' }}</td>
+              <td>{{ stageNames(variable) }}</td>
+              <td>{{ variable.status === 'ACTIVE' ? 'Activa' : 'Inactiva' }}</td>
+              <td>
+                <button mat-button type="button" (click)="showAudit(variable.code)">Historial</button>
+                @if (canWrite()) {
+                  <button mat-button type="button" (click)="startEdit(variable)">Editar</button>
+                  @if (variable.sourceType === 'DERIVED') {
+                    <button mat-button type="button" (click)="remove(variable)">Eliminar</button>
+                  }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (audit(); as history) {
+      <div class="panel">
+        <h2 class="panel-title">Historial de {{ history.code }}</h2>
+        @if (history.events.length === 0) {
+          <p>No hay cambios registrados.</p>
+        } @else {
+          <ul>
+            @for (event of history.events; track event.id) {
+              <li>
+                {{ event.action }} · {{ event.actor }} · {{ event.createdAt | date: 'short' }} · {{ event.reason }}
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  }
+</section>

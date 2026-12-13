@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 008-risk-return-for-correction
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: credit_requests
+            columns:
+              - column:
+                  name: risk_attempt
+                  type: INTEGER
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: risk_return_reason
+                  type: VARCHAR(1000)
+              - column:
+                  name: correction_reason
+                  type: VARCHAR(1000)
+              - column:
+                  name: corrected_by
+                  type: VARCHAR(255)
+              - column:
+                  name: corrected_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_risk_attempt CHECK (risk_attempt BETWEEN 1 AND 100)

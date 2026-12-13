@@ -2,6 +2,7 @@ package com.fredy.credits_service;
 
 import com.fredy.credits_service.entity.CreditDocument;
 import com.fredy.credits_service.entity.CreditDocumentType;
+import com.fredy.credits_service.entity.CreditRequest;
 import com.fredy.credits_service.repository.CreditDocumentRepository;
 import com.fredy.credits_service.repository.CreditRequestRepository;
 import com.fredy.credits_service.service.CreditDocumentService;
@@ -9,6 +10,7 @@ import com.fredy.credits_service.service.CreditDocumentStorage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CreditDocumentServiceTest {
@@ -41,7 +45,7 @@ class CreditDocumentServiceTest {
                 documentRepository,
                 creditRepository,
                 new CreditDocumentStorage(storagePath.toString()));
-        when(creditRepository.existsById(42L)).thenReturn(true);
+        when(creditRepository.findById(42L)).thenReturn(Optional.of(credit(42L, "CENTRAL")));
         when(documentRepository.saveAndFlush(any(CreditDocument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -53,7 +57,7 @@ class CreditDocumentServiceTest {
                 "file", "../income.pdf", "text/plain", pdf);
 
         CreditDocument saved = service.upload(
-                42L, CreditDocumentType.INCOME_PROOF, file, "asesor");
+                42L, CreditDocumentType.INCOME_PROOF, file, "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals("income.pdf", saved.getOriginalFilename());
         assertEquals("application/pdf", saved.getMediaType());
@@ -69,7 +73,7 @@ class CreditDocumentServiceTest {
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> service.upload(42L, CreditDocumentType.INCOME_PROOF, file, "asesor"));
+                () -> service.upload(42L, CreditDocumentType.INCOME_PROOF, file, "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
 
         assertEquals(400, exception.getStatusCode().value());
     }
@@ -88,13 +92,13 @@ class CreditDocumentServiceTest {
 
         assertEquals(
                 "image/png",
-                service.upload(42L, CreditDocumentType.INCOME_PROOF, png, "asesor").getMediaType());
+                service.upload(42L, CreditDocumentType.INCOME_PROOF, png, "asesor", "ASESOR_COMERCIAL", "CENTRAL").getMediaType());
         assertEquals(
                 "image/jpeg",
-                service.upload(42L, CreditDocumentType.INCOME_PROOF, jpg, "asesor").getMediaType());
+                service.upload(42L, CreditDocumentType.INCOME_PROOF, jpg, "asesor", "ASESOR_COMERCIAL", "CENTRAL").getMediaType());
         assertEquals(
                 "image/jpeg",
-                service.upload(42L, CreditDocumentType.INCOME_PROOF, jpeg, "asesor").getMediaType());
+                service.upload(42L, CreditDocumentType.INCOME_PROOF, jpeg, "asesor", "ASESOR_COMERCIAL", "CENTRAL").getMediaType());
     }
 
     @Test
@@ -107,7 +111,7 @@ class CreditDocumentServiceTest {
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> service.upload(42L, CreditDocumentType.INCOME_PROOF, file, "asesor"));
+                () -> service.upload(42L, CreditDocumentType.INCOME_PROOF, file, "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
 
         assertEquals(413, exception.getStatusCode().value());
     }
@@ -124,7 +128,7 @@ class CreditDocumentServiceTest {
                 "file", "limit.pdf", "application/pdf", pdf);
 
         CreditDocument saved = service.upload(
-                42L, CreditDocumentType.INCOME_PROOF, file, "asesor");
+                42L, CreditDocumentType.INCOME_PROOF, file, "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(CreditDocumentService.MAX_DOCUMENT_SIZE, saved.getSizeBytes());
     }
@@ -143,11 +147,47 @@ class CreditDocumentServiceTest {
                 .thenReturn(List.of(document));
         when(documentRepository.findByIdAndCreditId(id, 42L)).thenReturn(Optional.of(document));
 
-        assertEquals(id, service.list(42L).getFirst().getId());
-        assertArrayEquals(pdf, service.download(42L, id).bytes());
-        when(creditRepository.existsById(43L)).thenReturn(true);
+        assertEquals(id, service.list(42L, "CAJERO", "CENTRAL").getFirst().getId());
+        assertArrayEquals(pdf, service.download(42L, id, "CAJERO", "CENTRAL").bytes());
+        when(creditRepository.findById(43L)).thenReturn(Optional.of(credit(43L, "CENTRAL")));
         assertThrows(
                 ResponseStatusException.class,
-                () -> service.download(43L, id));
+                () -> service.download(43L, id, "CAJERO", "CENTRAL"));
+    }
+
+    @Test
+    void branchUserCannotReadOrUploadDocumentsOfAnotherOffice() {
+        UUID id = UUID.randomUUID();
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "income.pdf", "application/pdf", new byte[] {0x25, 0x50, 0x44, 0x46, 0x2d});
+
+        assertForbidden(() -> service.list(42L, "CAJERO", "NORTE"));
+        assertForbidden(() -> service.download(42L, id, "GERENTE_SUCURSAL", "NORTE"));
+        assertForbidden(() -> service.upload(
+                42L, CreditDocumentType.INCOME_PROOF, file, "asesor", "ASESOR_COMERCIAL", "NORTE"));
+        assertForbidden(() -> service.list(42L, "ADMINISTRADOR_RRHH", null));
+        verify(documentRepository, never()).findAllByCreditIdOrderByUploadedAtDesc(42L);
+        verify(documentRepository, never()).saveAndFlush(any(CreditDocument.class));
+    }
+
+    @Test
+    void nationalRolesReadDocumentsOfAnyOffice() {
+        when(documentRepository.findAllByCreditIdOrderByUploadedAtDesc(42L)).thenReturn(List.of());
+
+        for (String role : List.of("AUDITOR", "ANALISTA_RIESGOS", "OFICIAL_CUMPLIMIENTO")) {
+            assertEquals(List.of(), service.list(42L, role, null));
+        }
+    }
+
+    private static void assertForbidden(org.junit.jupiter.api.function.Executable call) {
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, call);
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+    }
+
+    private static CreditRequest credit(Long id, String officeCode) {
+        CreditRequest credit = new CreditRequest();
+        credit.setId(id);
+        credit.setOfficeCode(officeCode);
+        return credit;
     }
 }

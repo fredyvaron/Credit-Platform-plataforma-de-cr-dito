@@ -1,0 +1,44 @@
+
+Running 8 tests using 1 worker
+
+  ✘  1 [chromium] › e2e/live-users.spec.ts:426:7 › E2E real con los 8 usuarios demo › GERENTE_RIESGO inicia sin oficina y aprueba con anulación auditada (0ms)
+  -  2 [chromium] › e2e/live-users.spec.ts:450:7 › E2E real con los 8 usuarios demo › ASESOR_COMERCIAL crea cliente y solicitud desde la consola
+  -  3 [chromium] › e2e/live-users.spec.ts:506:7 › E2E real con los 8 usuarios demo › ANALISTA_RIESGOS registra evaluación manual y aprueba su regla
+  -  4 [chromium] › e2e/live-users.spec.ts:541:7 › E2E real con los 8 usuarios demo › GERENTE_SUCURSAL aprueba la solicitud de su regla
+  -  5 [chromium] › e2e/live-users.spec.ts:553:7 › E2E real con los 8 usuarios demo › CAJERO desembolsa una solicitud aprobada
+  -  6 [chromium] › e2e/live-users.spec.ts:561:7 › E2E real con los 8 usuarios demo › ANALISTA_CREDITO rechaza una solicitud en revisión
+  -  7 [chromium] › e2e/live-users.spec.ts:573:7 › E2E real con los 8 usuarios demo › SUBGERENTE_SUCURSAL desembolsa una solicitud aprobada
+  -  8 [chromium] › e2e/live-users.spec.ts:581:7 › E2E real con los 8 usuarios demo › DIRECTOR_SUCURSAL rechaza una solicitud en revisión
+
+
+  1) [chromium] › e2e/live-users.spec.ts:426:7 › E2E real con los 8 usuarios demo › GERENTE_RIESGO inicia sin oficina y aprueba con anulación auditada 
+
+    Error: POST /api/credits falló: 503 {"service":"credits-service","error":"Servicio temporalmente no disponible"}
+
+      212 |   const body = await response.text();
+      213 |   if (!response.ok()) {
+    > 214 |     throw new Error(`${method} ${path} falló: ${response.status()} ${body}`);
+          |           ^
+      215 |   }
+      216 |   return JSON.parse(body) as T;
+      217 | }
+        at apiCall (/Users/fredyvaron/Downloads/credit-platform-microservices/frontend/e2e/live-users.spec.ts:214:11)
+        at createCredit (/Users/fredyvaron/Downloads/credit-platform-microservices/frontend/e2e/live-users.spec.ts:362:22)
+        at /Users/fredyvaron/Downloads/credit-platform-microservices/frontend/e2e/live-users.spec.ts:388:26
+
+    Error Context: test-results/live-users-E2E-real-con-lo-594a7-ueba-con-anulación-auditada-chromium/error-context.md
+
+    Error Context: test-results/live-users-E2E-real-con-lo-594a7-ueba-con-anulación-auditada-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/live-users-E2E-real-con-lo-594a7-ueba-con-anulación-auditada-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/live-users-E2E-real-con-lo-594a7-ueba-con-anulación-auditada-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e/live-users.spec.ts:426:7 › E2E real con los 8 usuarios demo › GERENTE_RIESGO inicia sin oficina y aprueba con anulación auditada 
+  7 did not run
+EXIT:1

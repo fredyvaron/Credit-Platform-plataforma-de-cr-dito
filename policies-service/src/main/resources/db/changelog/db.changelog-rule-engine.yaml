@@ -1,0 +1,87 @@
+databaseChangeLog:
+  - changeSet:
+      id: 016-editable-variables
+      author: fredy
+      comment: >
+        Catálogo de variables editable. source_type indica de dónde sale el valor: REQUEST (dato que
+        envía credits), PROVIDER (clase Spring en risks-service) o DERIVED (fórmula aritmética sobre
+        otras variables). Nunca SQL definido por el usuario.
+      changes:
+        - addColumn:
+            tableName: policy_variables
+            columns:
+              - column: {name: source_type, type: VARCHAR(20), defaultValue: REQUEST, constraints: {nullable: false}}
+              - column: {name: expression, type: VARCHAR(1000)}
+              - column: {name: stages, type: VARCHAR(100), defaultValue: 'ANALYSIS,APPROVAL,DISBURSEMENT', constraints: {nullable: false}}
+              - column: {name: status, type: VARCHAR(20), defaultValue: ACTIVE, constraints: {nullable: false}}
+              - column: {name: description, type: VARCHAR(500)}
+              - column: {name: updated_by, type: VARCHAR(100)}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE}
+        - sql:
+            sql: ALTER TABLE policy_variables ADD CONSTRAINT ck_policy_variables_source CHECK (source_type IN ('REQUEST', 'PROVIDER', 'DERIVED'))
+        - sql:
+            sql: ALTER TABLE policy_variables ADD CONSTRAINT ck_policy_variables_status CHECK (status IN ('ACTIVE', 'INACTIVE'))
+        - sql:
+            sql: >
+              ALTER TABLE policy_variables ADD CONSTRAINT ck_policy_variables_expression CHECK (
+              (source_type = 'DERIVED' AND expression IS NOT NULL AND data_type = 'NUMBER')
+              OR (source_type <> 'DERIVED' AND expression IS NULL))
+        - sql:
+            sql: UPDATE policy_variables SET source_type = 'PROVIDER' WHERE code IN ('APPLICANT_AGE', 'RISK_GROUP', 'BUREAU_SCORE')
+        - sql:
+            sql: >
+              INSERT INTO policy_variables (code, label, data_type, source_type, stages) VALUES
+              ('OTHER_MONTHLY_OBLIGATIONS', 'Otras obligaciones mensuales declaradas', 'NUMBER', 'REQUEST', 'APPROVAL,DISBURSEMENT'),
+              ('PAYMENT_TO_INCOME_RATIO', 'Cuota / ingreso (%)', 'NUMBER', 'REQUEST', 'APPROVAL,DISBURSEMENT'),
+              ('DEBT_TO_INCOME_RATIO', 'Endeudamiento total / ingreso (%)', 'NUMBER', 'REQUEST', 'APPROVAL,DISBURSEMENT'),
+              ('INCOME_PROOF_DOCUMENTS', 'Soportes de ingreso cargados', 'NUMBER', 'REQUEST', 'APPROVAL,DISBURSEMENT')
+
+  - changeSet:
+      id: 017-rules-by-stage-and-condition-groups
+      author: fredy
+      comment: >
+        Reglas por etapa (análisis, aprobación, desembolso) con acción según la etapa. Las condiciones
+        con el mismo group_index se unen con Y; los grupos entre sí con O.
+      changes:
+        - addColumn:
+            tableName: policy_rules
+            columns:
+              - column: {name: stage, type: VARCHAR(20), defaultValue: ANALYSIS, constraints: {nullable: false}}
+              - column: {name: required_role, type: VARCHAR(40)}
+        - sql:
+            sql: ALTER TABLE policy_rules DROP CONSTRAINT ck_policy_rules_action
+        - sql:
+            sql: >
+              ALTER TABLE policy_rules ADD CONSTRAINT ck_policy_rules_stage_action CHECK (
+              (stage = 'ANALYSIS' AND action IN ('RETURN_FOR_CORRECTION', 'MANUAL_REVIEW') AND required_role IS NULL)
+              OR (stage = 'APPROVAL' AND action = 'BLOCK' AND required_role IS NULL)
+              OR (stage = 'APPROVAL' AND action = 'REQUIRE_ROLE' AND required_role IS NOT NULL)
+              OR (stage = 'DISBURSEMENT' AND action = 'BLOCK' AND required_role IS NULL))
+        - addColumn:
+            tableName: policy_rule_conditions
+            columns:
+              - column: {name: group_index, type: INTEGER, defaultValue: 0, constraints: {nullable: false}}
+              - column:
+                  name: compare_variable_code
+                  type: VARCHAR(40)
+                  constraints:
+                    foreignKeyName: fk_policy_rule_conditions_compare_variable
+                    references: policy_variables(code)
+        - modifyDataType:
+            tableName: policy_rule_conditions
+            columnName: operator
+            newDataType: VARCHAR(10)
+        - sql:
+            sql: ALTER TABLE policy_rule_conditions DROP CONSTRAINT ck_policy_rule_conditions_operator
+        - sql:
+            sql: ALTER TABLE policy_rule_conditions ADD CONSTRAINT ck_policy_rule_conditions_operator CHECK (operator IN ('LT', 'LTE', 'GT', 'GTE', 'EQ', 'IN', 'NOT_IN', 'BETWEEN'))
+        - sql:
+            sql: ALTER TABLE policy_rule_conditions DROP CONSTRAINT ck_policy_rule_conditions_value
+        - sql:
+            sql: >
+              ALTER TABLE policy_rule_conditions ADD CONSTRAINT ck_policy_rule_conditions_value CHECK (
+              (literal_value IS NOT NULL AND reference_code IS NULL AND compare_variable_code IS NULL AND multiplier IS NULL)
+              OR (literal_value IS NULL AND reference_code = 'MINIMUM_WAGE_BASE' AND compare_variable_code IS NULL AND multiplier > 0)
+              OR (literal_value IS NULL AND reference_code IS NULL AND compare_variable_code IS NOT NULL AND (multiplier IS NULL OR multiplier > 0)))
+        - sql:
+            sql: ALTER TABLE policy_rule_conditions ADD CONSTRAINT ck_policy_rule_conditions_group CHECK (group_index BETWEEN 0 AND 9)

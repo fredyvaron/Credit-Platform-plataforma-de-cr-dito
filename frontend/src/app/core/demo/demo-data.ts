@@ -107,6 +107,8 @@ export function createDemoData(): DemoData {
         phone: '3005551001',
         segment: 'STANDARD',
         officeId: 1,
+        birthDate: '1988-03-14',
+        clientType: 'PERSONA_NATURAL',
       },
       {
         id: 2,
@@ -116,6 +118,8 @@ export function createDemoData(): DemoData {
         phone: '3105551002',
         segment: 'PREMIUM',
         officeId: 1,
+        birthDate: '1979-11-02',
+        clientType: 'PERSONA_NATURAL',
       },
       {
         id: 3,
@@ -125,6 +129,8 @@ export function createDemoData(): DemoData {
         phone: '6015551003',
         segment: 'PYME',
         officeId: 2,
+        birthDate: null,
+        clientType: 'PERSONA_JURIDICA',
       },
       {
         id: 4,
@@ -134,6 +140,8 @@ export function createDemoData(): DemoData {
         phone: '3205551004',
         segment: 'VIP',
         officeId: 2,
+        birthDate: '1965-07-21',
+        clientType: 'PERSONA_NATURAL',
       },
       {
         id: 5,
@@ -143,6 +151,8 @@ export function createDemoData(): DemoData {
         phone: '3155551005',
         segment: 'INDEPENDIENTE',
         officeId: 3,
+        birthDate: '1994-01-30',
+        clientType: 'PERSONA_NATURAL',
       },
       {
         id: 6,
@@ -152,6 +162,8 @@ export function createDemoData(): DemoData {
         phone: '6025551006',
         segment: 'PYME',
         officeId: 3,
+        birthDate: null,
+        clientType: 'PERSONA_JURIDICA',
       },
     ],
     employees: [

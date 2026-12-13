@@ -1,0 +1,9 @@
+1/7 login demo users
+2/7 resolve demo central office
+3/7 create or update current risk policy with approval rules
+4/7 create client assigned to the office
+5/7 create credit, evaluate risk and resolve approval rule
+6/7 approve credit with the required role
+7/7 disburse credit
+Smoke test OK (credit 224, office CENTRAL, correlation smoke-1797082708-7434)
+EXIT:0

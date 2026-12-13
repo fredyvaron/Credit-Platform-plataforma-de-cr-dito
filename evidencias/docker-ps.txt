@@ -1,0 +1,19 @@
+NAME                       STATUS                    PORTS
+credit_alertmanager        Up 18 minutes             127.0.0.1:9093->9093/tcp
+credit_auth_db             Up 18 minutes (healthy)   127.0.0.1:5438->5432/tcp
+credit_clients_db          Up 18 minutes (healthy)   127.0.0.1:5433->5432/tcp
+credit_clients_service     Up 12 minutes (healthy)   127.0.0.1:8082->8082/tcp
+credit_credits_db          Up 18 minutes (healthy)   127.0.0.1:5437->5432/tcp
+credit_credits_service     Up 12 minutes (healthy)   127.0.0.1:8086->8086/tcp
+credit_employees_db        Up 18 minutes (healthy)   127.0.0.1:5434->5432/tcp
+credit_employees_service   Up 12 minutes (healthy)   127.0.0.1:8083->8083/tcp
+credit_frontend            Up 11 minutes (healthy)   127.0.0.1:8088->8088/tcp
+credit_gateway_service     Up 12 minutes (healthy)   127.0.0.1:8080->8080/tcp
+credit_grafana             Up 12 minutes             127.0.0.1:3000->3000/tcp
+credit_offices_db          Up 18 minutes (healthy)   127.0.0.1:5439->5432/tcp
+credit_offices_service     Up 12 minutes (healthy)   127.0.0.1:8087->8087/tcp
+credit_policies_db         Up 18 minutes (healthy)   127.0.0.1:5435->5432/tcp
+credit_policies_service    Up 12 minutes (healthy)   127.0.0.1:8084->8084/tcp
+credit_prometheus          Up 12 minutes             127.0.0.1:9090->9090/tcp
+credit_risks_db            Up 18 minutes (healthy)   127.0.0.1:5436->5432/tcp
+credit_risks_service       Up 12 minutes (healthy)   127.0.0.1:8085->8085/tcp

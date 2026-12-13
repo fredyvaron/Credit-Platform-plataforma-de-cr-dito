@@ -24,7 +24,8 @@ export type CreditStatus =
   | 'REJECTED'
   | 'DISBURSED'
   | 'PENDING_CO_DEBTOR'
-  | 'UNDER_COMPLIANCE_REVIEW';
+  | 'UNDER_COMPLIANCE_REVIEW'
+  | 'RETURNED_FOR_CORRECTION';
 export type FinancialDecision = 'PASS' | 'CO_DEBTOR_REQUIRED' | 'FAILED';
 export type ComplianceStatus = 'NOT_REQUIRED' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -68,7 +69,11 @@ export interface Client {
   phone: string;
   segment: string;
   officeId: number;
+  birthDate: string | null;
+  clientType: ClientType;
 }
+
+export type ClientType = 'PERSONA_NATURAL' | 'PERSONA_JURIDICA';
 
 export interface ClientRequest {
   documentNumber: string;
@@ -76,6 +81,8 @@ export interface ClientRequest {
   email: string;
   phone: string;
   officeId: number;
+  birthDate: string | null;
+  clientType: ClientType;
 }
 
 export interface ClientContactRequest {
@@ -152,6 +159,246 @@ export interface Policy {
   updatedAt: string;
   changeReason: string | null;
   approvalRules: ApprovalRule[];
+  rules?: PolicyRule[];
+}
+
+export type RuleOperator = 'LT' | 'LTE' | 'GT' | 'GTE' | 'EQ' | 'IN' | 'NOT_IN' | 'BETWEEN';
+export type RuleStage = 'ANALYSIS' | 'APPROVAL' | 'DISBURSEMENT';
+export type RuleAction = 'RETURN_FOR_CORRECTION' | 'MANUAL_REVIEW' | 'BLOCK' | 'REQUIRE_ROLE';
+export type VariableSource = 'REQUEST' | 'PROVIDER' | 'DERIVED';
+
+export interface PolicyRuleCondition {
+  variableCode: string;
+  operator: RuleOperator;
+  literalValue: string | null;
+  referenceCode: 'MINIMUM_WAGE_BASE' | null;
+  multiplier: number | null;
+  /** Condiciones del mismo grupo se combinan con Y; los grupos, con O. */
+  groupIndex?: number;
+  /** Umbral = otra variable × multiplicador (opcional). */
+  compareVariableCode?: string | null;
+}
+
+export interface PolicyRule {
+  code: string;
+  name: string;
+  message: string;
+  action: RuleAction;
+  conditions: PolicyRuleCondition[];
+  stage?: RuleStage;
+  requiredRole?: string | null;
+}
+
+export interface PolicyVariable {
+  code: string;
+  label: string;
+  dataType: 'NUMBER' | 'TEXT';
+  sourceType: VariableSource;
+  expression: string | null;
+  stages: RuleStage[];
+  status: 'ACTIVE' | 'INACTIVE';
+  description: string | null;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface PolicyVariableRequest {
+  code: string;
+  label: string;
+  expression: string | null;
+  stages: RuleStage[];
+  description: string | null;
+  status: 'ACTIVE' | 'INACTIVE';
+  changeReason: string;
+}
+
+export interface StageEvaluationCondition {
+  ruleCode: string;
+  ruleName: string;
+  ruleMessage: string;
+  action: RuleAction;
+  requiredRole: string | null;
+  variableCode: string;
+  variableLabel: string;
+  operator: RuleOperator;
+  threshold: string;
+  actualValue: string | null;
+  compareVariableCode: string | null;
+}
+
+export interface StageEvaluation {
+  id: number;
+  creditRequestId: number;
+  stage: 'APPROVAL' | 'DISBURSEMENT';
+  outcome: 'PASS' | 'BLOCK' | 'REQUIRE_ROLE';
+  requiredRoles: string[];
+  policyId: number | null;
+  policyRevision: number | null;
+  riskGroup: string | null;
+  bureauScore: number | null;
+  requestedBy: string;
+  requestedRole: string;
+  evaluatedAt: string;
+  firedConditions: StageEvaluationCondition[];
+}
+
+/** Regla ya resuelta (umbral efectivo) que se envía a risks para probarla con datos de ejemplo. */
+export interface RuleTestRequest {
+  rule: {
+    code: string;
+    name: string;
+    message: string;
+    action: RuleAction;
+    stage: RuleStage;
+    requiredRole: string | null;
+    conditions: {
+      variableCode: string;
+      variableLabel: string;
+      dataType: 'NUMBER' | 'TEXT';
+      operator: RuleOperator;
+      threshold: string | null;
+      multiplier: number | null;
+      groupIndex: number;
+      compareVariableCode: string | null;
+    }[];
+  };
+  derivedVariables: { code: string; label: string; expression: string }[];
+  facts: Record<string, string>;
+}
+
+export interface RuleTestResponse {
+  fired: boolean;
+  facts: Record<string, string | null>;
+  conditions: {
+    groupIndex: number;
+    variableCode: string;
+    operator: RuleOperator;
+    threshold: string | null;
+    actualValue: string | null;
+    matched: boolean;
+  }[];
+}
+
+export interface MinimumWage {
+  id: number;
+  validYear: number;
+  status: 'ACTIVE' | 'INACTIVE';
+  baseSalary: number;
+  salaryWithTransport: number;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface MinimumWageRequest {
+  validYear: number;
+  status: 'ACTIVE' | 'INACTIVE';
+  baseSalary: number;
+  salaryWithTransport: number;
+  changeReason: string;
+}
+
+export type RiskGroupDecision = 'STANDARD_FLOW' | 'MANUAL_REVIEW' | 'REJECT';
+
+export interface RiskGroup {
+  code: string;
+  name: string;
+  minScore: number;
+  maxScore: number;
+  riskLevel: RiskLevel;
+  decision: RiskGroupDecision;
+  status: 'ACTIVE' | 'INACTIVE';
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface RiskGroupsUpdateRequest {
+  groups: {
+    code: string;
+    name: string;
+    minScore: number;
+    maxScore: number;
+    riskLevel: RiskLevel;
+    decision: RiskGroupDecision;
+  }[];
+  changeReason: string;
+}
+
+export interface ReferenceAuditEvent {
+  id: number;
+  action: string;
+  actor: string;
+  reason: string | null;
+  previousValue: string | null;
+  newValue: string | null;
+  createdAt: string;
+}
+
+export interface RiskEvaluationCondition {
+  ruleCode: string;
+  ruleName: string;
+  ruleMessage: string;
+  variableCode: string;
+  variableLabel: string;
+  operator: RuleOperator;
+  threshold: string;
+  actualValue: string | null;
+  referenceCode: string | null;
+  referenceYear: number | null;
+  multiplier: number | null;
+  /** Ausente en evaluaciones anteriores a las etapas: eran devoluciones. */
+  action?: RuleAction | null;
+  compareVariableCode?: string | null;
+}
+
+export interface RiskEvaluationDetail {
+  id: number;
+  creditRequestId: number;
+  score: number;
+  result: string;
+  riskLevel: string | null;
+  policyId: number | null;
+  policyRevision: number | null;
+  riskGroup: string | null;
+  bureauScore: number | null;
+  bureauSource: string | null;
+  applicantAge: number | null;
+  evaluatedAt: string | null;
+  failedConditions: RiskEvaluationCondition[];
+}
+
+export interface CorrectCreditRequest {
+  requestedAmount: number | null;
+  termMonths: number | null;
+  monthlyIncome: number | null;
+  otherMonthlyObligations: number | null;
+  incomeProofReference: string | null;
+  reason: string;
+}
+
+export interface ClientIdentityRequest {
+  clientType: ClientType;
+  birthDate: string | null;
+  reason: string;
+}
+
+export interface ClientOfficeAudit {
+  id: number;
+  previousOfficeId: number | null;
+  newOfficeId: number;
+  changedBy: string;
+  reason: string;
+  changedAt: string;
+}
+
+export interface ClientIdentityAudit {
+  id: number;
+  previousValue: string;
+  newValue: string;
+  changedBy: string;
+  reason: string;
+  changedAt: string;
 }
 
 export interface PolicyRequest {
@@ -169,6 +416,7 @@ export interface PolicyRequest {
   maxDebtToIncomeRatio: number;
   requireCodebtorBelowMinimumIncome: boolean;
   changeReason: string;
+  rules?: PolicyRule[];
   approvalRules: {
     minAmount: number;
     maxAmount: number | null;
@@ -267,6 +515,9 @@ export interface Credit {
   rejectedBy: string | null;
   rejectedAt: string | null;
   rejectionReason: string | null;
+  riskAttempt?: number;
+  riskReturnReason?: string | null;
+  riskGroup?: string | null;
   amortizationMethod: AmortizationMethod | null;
   annualInterestRate: number | null;
   totalInterest: number | null;
@@ -361,7 +612,13 @@ export interface ComplianceReviewRequest {
 export interface RiskEvaluation {
   id: number;
   creditRequestId: number;
-  score: number;
+  /** Puntaje manual heredado (0-100): solo evaluaciones manuales antiguas. Las nuevas registran motivo. */
+  score: number | null;
+  /** Motivo de la decisión manual del analista. */
+  manualReason?: string | null;
+  riskGroup?: string | null;
+  bureauScore?: number | null;
+  bureauSource?: string | null;
   result: 'APPROVED' | 'MANUAL_REVIEW' | 'REJECTED';
   riskLevel: RiskLevel | null;
   policyId: number | null;
@@ -371,7 +628,7 @@ export interface RiskEvaluation {
 
 export interface ManualRiskRequest {
   creditRequestId: number;
-  score: number;
   result: 'APPROVED' | 'MANUAL_REVIEW' | 'REJECTED';
-  analystName: string;
+  /** Obligatorio: entre 10 y 500 caracteres. */
+  reason: string;
 }

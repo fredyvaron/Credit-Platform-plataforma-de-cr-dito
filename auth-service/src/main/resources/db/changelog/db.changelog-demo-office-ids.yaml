@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 103-demo-office-ids
+      author: fredy
+      context: demo
+      changes:
+        - update:
+            tableName: app_users
+            where: office_code = 'CENTRAL'
+            columns:
+              - column: {name: office_id, valueNumeric: 1}

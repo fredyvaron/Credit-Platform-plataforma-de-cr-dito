@@ -117,7 +117,7 @@ Aprobacion:
 1. `POST /api/auth/login` devuelve JWT con rol y `officeCode`.
 2. `GERENTE_RIESGO` crea la oficina y la politica vigente con sus reglas.
 3. `ASESOR_COMERCIAL` crea el cliente indicando `officeId`.
-4. `ASESOR_COMERCIAL` crea la solicitud. `credits-service` consulta el cliente y su oficina; con esos datos persiste la solicitud como `PENDING_RISK`. Despues evalua el riesgo y resuelve la regla de aprobacion y las condiciones financieras.
+4. `ASESOR_COMERCIAL` crea la solicitud enviando un header `Idempotency-Key`. `credits-service` consulta el cliente y su oficina; con esos datos persiste la solicitud como `PENDING_RISK`. Despues evalua el riesgo y resuelve la regla de aprobacion y las condiciones financieras. Reenviar la misma clave devuelve la misma solicitud (o `409` si la clave pertenece a otro creador).
 5. Si una dependencia falla despues de persistir, la solicitud permanece `PENDING_RISK`. Se reintenta con `POST /api/credits/{id}/retry-risk`; `risks-service` reutiliza la evaluacion por `evaluation_key`. Un fallo al consultar cliente u oficina antes de persistir no crea la solicitud.
 6. Al resolver la regla, `credits-service` toma el metodo y la tasa anual desde la politica, calcula una previsualizacion del cronograma y la persiste.
 7. El rol exigido aprueba; el cronograma se recalcula con la fecha de aprobacion y queda congelado. `GERENTE_RIESGO` puede anular con motivo auditado.
@@ -249,6 +249,40 @@ npm run build
 npm run format:check
 ```
 
+## Observabilidad y resiliencia
+
+- Cada servicio expone `/actuator/health` y `/actuator/prometheus`.
+- Métricas de negocio: `credits_requests_{created,approved,rejected,disbursed}` en
+  `credits-service` y `risk_evaluations{result}` en `risks-service`.
+- Prometheus, Grafana y Alertmanager se definen en `ops/`; consulte
+  [docs/architecture.md](docs/architecture.md).
+- El gateway aplica `connect-timeout`, `response-timeout` y un circuit breaker por ruta con
+  fallback `503` controlado.
+- Las llamadas servicio a servicio requieren `X-Internal-Service-Token`; el gateway elimina
+  ese header de las peticiones entrantes. `INTERNAL_SERVICE_TOKEN` debe estar definido en
+  `.env.local` (lo genera `scripts/create-local-env.sh`).
+
+## Pruebas de carga con k6
+
+Requiere [k6](https://k6.io/) y el stack levantado.
+
+```bash
+export K6_USERNAME='asesor'
+export K6_PASSWORD='<SMOKE_DEMO_PASSWORD>'
+
+k6 run -e BASE_URL=http://127.0.0.1:8080 ops/k6/smoke.js
+k6 run -e BASE_URL=http://127.0.0.1:8080 -e K6_USERNAME=riesgo ops/k6/load.js
+k6 run -e BASE_URL=http://127.0.0.1:8080 -e OFFICE_ID=2 ops/k6/write-flow.js
+k6 run -e BASE_URL=http://127.0.0.1:8080 ops/k6/stress.js
+```
+
+`load.js` conviene ejecutarlo con un rol de lectura amplia (`riesgo`/`analista`);
+`write-flow.js` requiere `ASESOR_COMERCIAL` y `OFFICE_ID`. Ver
+[ops/k6/README.md](ops/k6/README.md).
+
+Resultado de referencia (local, 2026-12-06): humo 88/88 checks, carga 4011/4011, escritura
+253/253 y estrés 12033/12033, con 0 % de errores y p95 entre 20 y 66 ms.
+
 ## Endpoints principales
 
 | Metodo | Ruta                                      | Acceso                                                                                      |
@@ -276,7 +310,7 @@ npm run format:check
 | GET    | `/api/risks`                              | Autenticado                                                                                 |
 | POST   | `/api/risks`, `/api/risks/evaluate`       | Riesgos / asesor segun ruta                                                                 |
 | GET    | `/api/credits`, `/api/credits/{id}`       | Autenticado                                                                                 |
-| POST   | `/api/credits`                            | `ASESOR_COMERCIAL`                                                                          |
+| POST   | `/api/credits`                            | `ASESOR_COMERCIAL`; header `Idempotency-Key` recomendado                                     |
 | POST   | `/api/credits/{id}/retry-risk`            | Creador, riesgos o gerencia                                                                 |
 | POST   | `/api/credits/{id}/approve`               | Rol exigido por la regla                                                                    |
 | POST   | `/api/credits/{id}/reject`                | Riesgos, credito y sucursal; solicitudes aprobadas solo `GERENTE_RIESGO`; requiere `reason` |

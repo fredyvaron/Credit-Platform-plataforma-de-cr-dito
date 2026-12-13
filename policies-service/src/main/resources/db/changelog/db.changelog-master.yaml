@@ -46,3 +46,11 @@ databaseChangeLog:
       file: db/changelog/db.changelog-versioning.yaml
   - include:
       file: db/changelog/db.changelog-current-policy.yaml
+  - include:
+      file: db/changelog/db.changelog-reference-data.yaml
+  - include:
+      file: db/changelog/db.changelog-policy-rules.yaml
+  - include:
+      file: db/changelog/db.changelog-risk-group-decisions.yaml
+  - include:
+      file: db/changelog/db.changelog-rule-engine.yaml

@@ -21,6 +21,19 @@
             Reintentar riesgo
           </button>
         }
+        @if (actions().evaluationDetail) {
+          <button mat-stroked-button type="button" [disabled]="busy()" (click)="openEvaluationDetail()">
+            Detalle de evaluación
+          </button>
+          <button mat-stroked-button type="button" [disabled]="busy()" (click)="openStageEvaluations()">
+            Reglas de aprobación y desembolso
+          </button>
+        }
+        @if (actions().resubmit) {
+          <button mat-flat-button type="button" [disabled]="busy()" (click)="openCorrectionDialog()">
+            Corregir y reenviar
+          </button>
+        }
         @if (actions().approve) {
           <button
             mat-flat-button
@@ -100,6 +113,13 @@
   </header>
 
   @if (credit(); as item) {
+    @if (item.status === 'RETURNED_FOR_CORRECTION') {
+      <section class="panel rejection-summary" aria-label="Devolución por reglas de riesgo">
+        <h2>Devuelta para corrección</h2>
+        <p>{{ item.riskReturnReason ?? 'La solicitud incumple reglas de la política de riesgo.' }}</p>
+        <small>Intento de evaluación {{ item.riskAttempt ?? 1 }}. Corrija los datos y reenvíela.</small>
+      </section>
+    }
     @if (item.status === 'REJECTED' && item.rejectionReason) {
       <section class="panel rejection-summary" aria-label="Auditoría del rechazo">
         <h2>Motivo del rechazo</h2>
@@ -178,8 +198,8 @@
         } @else {
           <dl>
             <div class="risk-score">
-              <strong>{{ item.riskScore }}</strong>
-              <span>de 100</span>
+              <strong>{{ item.riskGroup ?? '—' }}</strong>
+              <span>Score de buró {{ item.riskScore }} de 999 · buró simulado</span>
             </div>
             <div class="detail-item">
               <dt>Resultado</dt>

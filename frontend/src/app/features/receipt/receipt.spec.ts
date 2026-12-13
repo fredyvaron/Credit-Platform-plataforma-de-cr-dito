@@ -79,6 +79,8 @@ const client: Client = {
   phone: '3000000000',
   segment: 'STANDARD',
   officeId: 1,
+  birthDate: '1979-11-02',
+  clientType: 'PERSONA_NATURAL',
 };
 
 const organization: OrganizationProfile = {

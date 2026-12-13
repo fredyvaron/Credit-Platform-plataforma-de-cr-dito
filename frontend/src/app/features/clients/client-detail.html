@@ -53,6 +53,41 @@
             </div>
           </form>
         }
+        @if (item.clientType !== 'PERSONA_JURIDICA' && !item.birthDate) {
+          <div class="birth-date-alert" role="alert">
+            <p>
+              Sin fecha de nacimiento registrada. No se pueden radicar solicitudes de crédito para
+              este cliente hasta registrarla.
+            </p>
+            @if (canEditContact()) {
+              <div class="birth-date-form">
+                <mat-form-field appearance="outline">
+                  <mat-label>Fecha de nacimiento</mat-label>
+                  <input
+                    matInput
+                    type="date"
+                    [formControl]="birthDateControl"
+                    min="1900-01-01"
+                    [max]="maxBirthDate"
+                    required
+                  />
+                  @if (birthDateControl.touched && birthDateControl.invalid) {
+                    <mat-error>Ingrese una fecha válida y anterior a hoy.</mat-error>
+                  }
+                </mat-form-field>
+                <button
+                  mat-flat-button
+                  color="primary"
+                  type="button"
+                  [disabled]="savingBirthDate()"
+                  (click)="saveBirthDate()"
+                >
+                  Registrar fecha
+                </button>
+              </div>
+            }
+          </div>
+        }
         <dl class="detail-grid">
           <div class="detail-item">
             <dt>Documento</dt>
@@ -65,6 +100,22 @@
           <div class="detail-item">
             <dt>Segmento</dt>
             <dd>{{ item.segment || 'Sin segmento' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Tipo de cliente</dt>
+            <dd>{{ item.clientType === 'PERSONA_JURIDICA' ? 'Persona jurídica' : 'Persona natural' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Fecha de nacimiento</dt>
+            <dd>
+              {{
+                item.clientType === 'PERSONA_JURIDICA'
+                  ? 'No aplica'
+                  : item.birthDate
+                    ? (item.birthDate | date: 'dd/MM/yyyy' : 'UTC')
+                    : 'Sin registrar'
+              }}
+            </dd>
           </div>
           <div class="detail-item">
             <dt>Correo</dt>
@@ -111,6 +162,95 @@
                 @for (audit of segmentAudits(); track audit.id) {
                   <li>
                     {{ audit.previousSegment }} → {{ audit.newSegment }} · {{ audit.changedBy }} ·
+                    {{ audit.changedAt | date: 'short' }} · {{ audit.reason }}
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+        @if (canChangeOffice()) {
+          <form class="form-grid" [formGroup]="officeForm" (ngSubmit)="saveOffice()" novalidate>
+            <h3 class="full">Trasladar a otra oficina</h3>
+            <mat-form-field appearance="outline">
+              <mat-label>Oficina destino</mat-label>
+              <mat-select formControlName="officeId" required>
+                @for (office of offices(); track office.id) {
+                  @if (office.id !== item.officeId) {
+                    <mat-option [value]="office.id">{{ office.code }} · {{ office.name }}</mat-option>
+                  }
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Motivo del traslado</mat-label>
+              <textarea matInput formControlName="reason" maxlength="1000" required></textarea>
+              @if (officeForm.controls.reason.touched && officeForm.controls.reason.invalid) {
+                <mat-error>El motivo es obligatorio.</mat-error>
+              }
+            </mat-form-field>
+            <p class="full">Las solicitudes ya creadas conservan su oficina; las nuevas usarán la oficina destino.</p>
+            <button mat-flat-button color="primary" type="submit" [disabled]="savingOffice()">
+              Trasladar cliente
+            </button>
+          </form>
+        }
+        @if (canReadIdentityAudit()) {
+          <section aria-label="Historial de traslados de oficina">
+            <h3>Historial de oficina</h3>
+            @if (officeAudits().length === 0) {
+              <p>No hay traslados registrados.</p>
+            } @else {
+              <ul>
+                @for (audit of officeAudits(); track audit.id) {
+                  <li>
+                    {{ officeName(audit.previousOfficeId) }} → {{ officeName(audit.newOfficeId) }} ·
+                    {{ audit.changedBy }} · {{ audit.changedAt | date: 'short' }} · {{ audit.reason }}
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+        @if (canEditIdentity()) {
+          <form class="form-grid" [formGroup]="identityForm" (ngSubmit)="saveIdentity()" novalidate>
+            <h3 class="full">Corregir identidad</h3>
+            <mat-form-field appearance="outline">
+              <mat-label>Tipo de cliente</mat-label>
+              <mat-select formControlName="clientType" required>
+                <mat-option value="PERSONA_NATURAL">Persona natural</mat-option>
+                <mat-option value="PERSONA_JURIDICA">Persona jurídica</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Fecha de nacimiento</mat-label>
+              <input matInput type="date" formControlName="birthDate" [max]="maxBirthDate" />
+              @if (identityForm.controls.birthDate.touched && identityForm.controls.birthDate.invalid) {
+                <mat-error>Ingrese una fecha válida anterior a hoy.</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Motivo de la corrección</mat-label>
+              <textarea matInput formControlName="reason" maxlength="1000" required></textarea>
+              @if (identityForm.controls.reason.touched && identityForm.controls.reason.invalid) {
+                <mat-error>El motivo es obligatorio.</mat-error>
+              }
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="submit" [disabled]="savingIdentity()">
+              Guardar identidad
+            </button>
+          </form>
+        }
+        @if (canReadIdentityAudit()) {
+          <section aria-label="Historial de correcciones de identidad">
+            <h3>Historial de identidad</h3>
+            @if (identityAudits().length === 0) {
+              <p>No hay correcciones registradas.</p>
+            } @else {
+              <ul>
+                @for (audit of identityAudits(); track audit.id) {
+                  <li>
+                    {{ audit.previousValue }} → {{ audit.newValue }} · {{ audit.changedBy }} ·
                     {{ audit.changedAt | date: 'short' }} · {{ audit.reason }}
                   </li>
                 }

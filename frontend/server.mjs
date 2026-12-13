@@ -249,6 +249,12 @@ const server = createServer((request, response) => {
     return;
   }
 
+  // En beta se arranca con DEMO_AVAILABLE=false: la consola no ofrece el modo demostración.
+  if (pathname === '/config.json' && process.env.DEMO_AVAILABLE === 'false') {
+    writeJson(response, 200, { apiBaseUrl: '/api', demoAvailable: false }, nonce);
+    return;
+  }
+
   serveStatic(pathname, response, nonce);
 });
 

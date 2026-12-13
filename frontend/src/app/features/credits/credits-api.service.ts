@@ -4,15 +4,18 @@ import { Observable, from } from 'rxjs';
 import { AuthSession } from '../../core/auth/auth-session.service';
 import { AppConfigService } from '../../core/config/app-config.service';
 import { DemoStore } from '../../core/demo/demo-store.service';
-import { demoResponse } from '../../core/demo/demo-response';
+import { demoResponse, demoUnavailable } from '../../core/demo/demo-response';
 import {
   CoDebtorRequest,
   ComplianceReviewRequest,
+  CorrectCreditRequest,
   CreateCreditRequest,
   Credit,
   CreditDocument,
   CreditDocumentType,
   DisbursementRequest,
+  RiskEvaluationDetail,
+  StageEvaluation,
 } from '../../core/models/models';
 
 @Injectable({ providedIn: 'root' })
@@ -123,5 +126,26 @@ export class CreditsApi {
     return this.http.get(this.config.apiUrl(`/credits/${id}/documents/${documentId}`), {
       responseType: 'blob',
     });
+  }
+
+  riskEvaluation(id: number): Observable<RiskEvaluationDetail> {
+    if (this.session.isDemo()) {
+      return demoUnavailable();
+    }
+    return this.http.get<RiskEvaluationDetail>(this.config.apiUrl(`/credits/${id}/risk-evaluation`));
+  }
+
+  resubmitRisk(id: number, request: CorrectCreditRequest): Observable<Credit> {
+    if (this.session.isDemo()) {
+      return demoUnavailable();
+    }
+    return this.http.post<Credit>(this.config.apiUrl(`/credits/${id}/resubmit-risk`), request);
+  }
+
+  stageEvaluations(id: number): Observable<StageEvaluation[]> {
+    if (this.session.isDemo()) {
+      return demoUnavailable();
+    }
+    return this.http.get<StageEvaluation[]>(this.config.apiUrl(`/credits/${id}/stage-evaluations`));
   }
 }

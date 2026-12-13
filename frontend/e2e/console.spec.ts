@@ -73,6 +73,7 @@ test('GERENTE_RIESGO edita la política vigente en sitio en demo', async ({ page
   await expect(page.getByRole('heading', { name: 'Editar política vigente' })).toBeVisible();
 
   await page.getByLabel('Nombre de la política').fill('Política actualizada E2E');
+  await page.getByLabel('Motivo del cambio').fill('Ajuste de nombre validado en E2E');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
 
   await expect(page).toHaveURL(/\/policies$/);
@@ -88,8 +89,20 @@ test('ASESOR_COMERCIAL no puede abrir políticas', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/forbidden$/);
   await expect(page.getByRole('heading', { name: 'Acceso denegado' })).toBeVisible();
-  await page.getByRole('link', { name: 'Ir a solicitudes' }).click();
+  await page.getByRole('link', { name: 'Volver al inicio' }).click();
   await expect(page).toHaveURL(/\/credits$/);
+  await assertClean();
+});
+
+test('ADMINISTRADOR_RRHH no ve solicitudes ni clientes', async ({ page }) => {
+  const assertClean = await monitorPage(page);
+  await enterDemo(page, '/credits', 'Administrador de recursos humanos');
+
+  await expect(page).toHaveURL(/\/forbidden$/);
+  await expect(page.getByRole('link', { name: 'Solicitudes' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Clientes' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Volver al inicio' }).click();
+  await expect(page).toHaveURL(/\/employees$/);
   await assertClean();
 });
 
@@ -192,6 +205,7 @@ test('ASESOR_COMERCIAL crea un cliente y una solicitud evaluada', async ({ page 
   await expect(dialog.getByRole('heading', { name: 'Nuevo cliente' })).toBeVisible();
   await dialog.getByLabel('Número de documento').fill('999000111');
   await dialog.getByLabel('Nombre completo').fill('Cliente E2E');
+  await dialog.getByLabel('Fecha de nacimiento').fill('1990-05-15');
   await dialog.getByLabel('Correo electrónico').fill('cliente.e2e@example.test');
   await dialog.getByLabel('Teléfono').fill('3000000000');
   await expect(dialog.getByLabel('Segmento inicial')).toHaveValue('STANDARD');
@@ -372,11 +386,11 @@ test('ANALISTA_RIESGOS registra una evaluación manual en demo', async ({ page }
   await expect(page.getByRole('heading', { name: 'Evaluación manual de riesgo' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Solicitud' }).click();
   await page.getByRole('option', { name: /#4/ }).click();
-  await page.getByLabel('Score de riesgo').fill('77');
+  await page.getByLabel('Motivo de la decisión').fill('Soportes de ingreso revisados por el analista');
   await page.getByRole('button', { name: 'Registrar evaluación' }).click();
 
   await expect(page).toHaveURL(/\/risks$/);
   await expect(page.getByRole('heading', { name: 'Evaluaciones de riesgo' })).toBeVisible();
-  await expect(page.locator('.desktop-table').getByText('77/100')).toBeVisible();
+  await expect(page.locator('.desktop-table').getByText('Soportes de ingreso revisados por el analista')).toBeVisible();
   await assertClean();
 });

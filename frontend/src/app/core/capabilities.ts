@@ -1,10 +1,18 @@
 import { Credit, Role, Session } from './models/models';
 
 export type Capability =
+  | 'clients:read'
+  | 'offices:read'
+  | 'employees:read'
+  | 'credits:read'
   | 'clients:create'
   | 'clients:contactWrite'
   | 'clients:segmentWrite'
   | 'clients:segmentAuditRead'
+  | 'clients:identityWrite'
+  | 'clients:officeWrite'
+  | 'clients:identityAuditRead'
+  | 'credits:resubmitRisk'
   | 'employees:manage'
   | 'credits:create'
   | 'credits:retryRisk'
@@ -12,7 +20,9 @@ export type Capability =
   | 'credits:reject'
   | 'credits:disburse'
   | 'credits:coDebtor'
+  | 'risks:read'
   | 'risks:create'
+  | 'risks:testRules'
   | 'policies:read'
   | 'credits:complianceReview'
   | 'policies:write'
@@ -23,7 +33,6 @@ const ALL_READ = [
   'clients:read',
   'offices:read',
   'employees:read',
-  'risks:read',
   'credits:read',
 ] as const;
 
@@ -35,6 +44,7 @@ const CAPABILITIES: Record<Role, ReadonlySet<string>> = {
     'clients:contactWrite',
     'credits:create',
     'credits:retryRisk',
+    'credits:resubmitRisk',
     'credits:coDebtor',
   ]),
   ANALISTA_CREDITO: new Set([
@@ -48,7 +58,9 @@ const CAPABILITIES: Record<Role, ReadonlySet<string>> = {
     'policies:read',
     'credits:retryRisk',
     'credits:approve',
+    'risks:read',
     'risks:create',
+    'risks:testRules',
   ]),
   SUBGERENTE_SUCURSAL: new Set([...ALL_READ, 'credits:reject', 'credits:disburse']),
   GERENTE_SUCURSAL: new Set([
@@ -62,8 +74,13 @@ const CAPABILITIES: Record<Role, ReadonlySet<string>> = {
   DIRECTOR_SUCURSAL: new Set([...ALL_READ, 'credits:reject', 'credits:disburse']),
   GERENTE_RIESGO: new Set([
     ...ALL_READ,
+    'risks:read',
+    'risks:testRules',
     'clients:segmentWrite',
     'clients:segmentAuditRead',
+    'clients:identityWrite',
+    'clients:identityAuditRead',
+    'clients:officeWrite',
     'policies:read',
     'credits:retryRisk',
     'credits:approve',
@@ -72,10 +89,29 @@ const CAPABILITIES: Record<Role, ReadonlySet<string>> = {
     'policies:audit',
     'organization:write',
   ]),
-  AUDITOR: new Set([...ALL_READ, 'policies:read', 'policies:audit', 'clients:segmentAuditRead']),
+  AUDITOR: new Set([...ALL_READ, 'risks:read', 'policies:read', 'policies:audit', 'clients:segmentAuditRead', 'clients:identityAuditRead']),
   OFICIAL_CUMPLIMIENTO: new Set([...ALL_READ, 'credits:complianceReview']),
-  ADMINISTRADOR_RRHH: new Set([...ALL_READ, 'employees:manage']),
+  // Recursos Humanos no consulta clientes ni solicitudes: el backend también lo rechaza (403).
+  ADMINISTRADOR_RRHH: new Set(['offices:read', 'employees:read', 'employees:manage']),
 };
+
+/** Página inicial según el rol: quien no ve solicitudes entra a Empleados. */
+export function homePath(role: Role | null | undefined): string {
+  return can(role, 'credits:read') ? '/credits' : '/employees';
+}
+
+/** Mismos roles nacionales que OfficeAccess en credits-service: ven y operan todas las oficinas. */
+const ALL_OFFICES_ROLES: ReadonlySet<Role> = new Set<Role>([
+  'GERENTE_RIESGO',
+  'ANALISTA_RIESGOS',
+  'ANALISTA_CREDITO',
+  'OFICIAL_CUMPLIMIENTO',
+  'AUDITOR',
+]);
+
+export function seesAllOffices(role: Role | null | undefined): boolean {
+  return role ? ALL_OFFICES_ROLES.has(role) : false;
+}
 
 export function can(role: Role | null | undefined, capability: Capability): boolean {
   return role ? CAPABILITIES[role].has(capability) : false;
@@ -86,6 +122,20 @@ export function canRetryRisk(credit: Credit, session: Session): boolean {
     return false;
   }
   return session.role !== 'ASESOR_COMERCIAL' || credit.createdBy === session.username;
+}
+
+/** Solo el asesor que creó la solicitud corrige y reenvía tras una devolución por reglas. */
+export function canResubmitRisk(credit: Credit, session: Session): boolean {
+  return (
+    credit.status === 'RETURNED_FOR_CORRECTION' &&
+    can(session.role, 'credits:resubmitRisk') &&
+    credit.createdBy === session.username
+  );
+}
+
+/** Hay detalle de evaluación automática cuando risks ya respondió al menos una vez. */
+export function hasRiskEvaluationDetail(credit: Credit): boolean {
+  return credit.riskEvaluationId !== null || credit.status === 'RETURNED_FOR_CORRECTION';
 }
 
 export function canApprove(credit: Credit, session: Session): boolean {
@@ -109,6 +159,11 @@ export function canApprove(credit: Credit, session: Session): boolean {
 
 export function canDisburse(credit: Credit, session: Session): boolean {
   return credit.status === 'APPROVED' && can(session.role, 'credits:disburse');
+}
+
+/** Probar reglas con datos de ejemplo (gerente y analista de riesgos). */
+export function canTestRules(session: Session): boolean {
+  return can(session.role, 'risks:testRules');
 }
 
 export function canWritePolicies(session: Session): boolean {

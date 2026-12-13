@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import javax.crypto.SecretKey;
@@ -54,16 +55,29 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(
             HttpSecurity http,
-            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            @Value("${app.internal.token}") String internalServiceToken) throws Exception {
+        InternalServiceAuthFilter internalServiceAuthFilter =
+                new InternalServiceAuthFilter(internalServiceToken);
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/risks").authenticated()
+                        .requestMatchers("/actuator/health", "/actuator/prometheus", "/error", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/risks")
+                        .hasAnyAuthority("ANALISTA_RIESGOS", "GERENTE_RIESGO", "AUDITOR")
                         .requestMatchers(HttpMethod.POST, "/api/risks/evaluate")
-                        .hasAnyAuthority("ASESOR_COMERCIAL", "ANALISTA_RIESGOS")
+                        .hasAuthority(InternalServiceAuthFilter.AUTHORITY)
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/risks/credit/*/evaluation",
+                                "/api/risks/credit/*/stage-evaluations")
+                        .hasAuthority(InternalServiceAuthFilter.AUTHORITY)
+                        .requestMatchers(HttpMethod.POST, "/api/risks/stage-evaluation")
+                        .hasAuthority(InternalServiceAuthFilter.AUTHORITY)
+                        .requestMatchers(HttpMethod.POST, "/api/risks/rules/test")
+                        .hasAnyAuthority("GERENTE_RIESGO", "ANALISTA_RIESGOS")
                         .requestMatchers(HttpMethod.POST, "/api/risks").hasAuthority("ANALISTA_RIESGOS")
                         .anyRequest().authenticated())
+                .addFilterBefore(internalServiceAuthFilter, BearerTokenAuthenticationFilter.class)
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
         return http.build();

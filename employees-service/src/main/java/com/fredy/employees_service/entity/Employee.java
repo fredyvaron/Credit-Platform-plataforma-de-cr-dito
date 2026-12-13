@@ -16,6 +16,8 @@ public class Employee {
     private EmployeeRole role;
     private String branchName;
     private Long officeId;
+    @Column(name = "office_code", length = 50)
+    private String officeCode;
     @Column(nullable = false)
     private boolean active = true;
     private String deactivatedBy;
@@ -33,6 +35,8 @@ public class Employee {
     public void setBranchName(String branchName) { this.branchName = branchName; }
     public Long getOfficeId() { return officeId; }
     public void setOfficeId(Long officeId) { this.officeId = officeId; }
+    public String getOfficeCode() { return officeCode; }
+    public void setOfficeCode(String officeCode) { this.officeCode = officeCode; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public String getDeactivatedBy() { return deactivatedBy; }

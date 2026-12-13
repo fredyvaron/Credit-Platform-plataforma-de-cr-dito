@@ -1,13 +1,17 @@
 package com.fredy.policies_service.service;
 
+import com.fredy.policies_service.dto.ActivePolicyRulesResponse;
 import com.fredy.policies_service.dto.ApprovalRuleDecision;
 import com.fredy.policies_service.dto.ApprovalRuleLookupRequest;
 import com.fredy.policies_service.dto.ApprovalRuleRequest;
 import com.fredy.policies_service.dto.PolicyRequest;
 import com.fredy.policies_service.entity.PolicyApprovalRule;
 import com.fredy.policies_service.entity.PolicyAuditEvent;
+import com.fredy.policies_service.entity.PolicyRuleCondition;
+import com.fredy.policies_service.entity.PolicyVariable;
 import com.fredy.policies_service.entity.RiskPolicy;
 import com.fredy.policies_service.repository.PolicyAuditRepository;
+import com.fredy.policies_service.repository.PolicyVariableRepository;
 import com.fredy.policies_service.repository.RiskPolicyRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,10 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class RiskPolicyService {
@@ -28,17 +36,30 @@ public class RiskPolicyService {
     private static final BigDecimal DEFAULT_LOW_RISK_ANNUAL_RATE = new BigDecimal("12.00");
     private static final BigDecimal DEFAULT_MEDIUM_RISK_ANNUAL_RATE = new BigDecimal("18.00");
     private static final BigDecimal DEFAULT_HIGH_RISK_ANNUAL_RATE = new BigDecimal("24.00");
-    private static final BigDecimal MINIMUM_MONTHLY_INCOME = new BigDecimal("1750905.00");
     private static final BigDecimal MAX_ANNUAL_RATE = new BigDecimal("100.00");
     private static final String RISK_MANAGER = "GERENTE_RIESGO";
     private static final Set<String> EDITOR_ROLES = Set.of(RISK_MANAGER);
 
     private final RiskPolicyRepository repository;
     private final PolicyAuditRepository auditRepository;
+    private final MinimumWageService minimumWageService;
+    private final PolicyRuleFactory ruleFactory;
+    private final PolicyVariableRepository variableRepository;
+    private final RiskGroupService riskGroupService;
 
-    public RiskPolicyService(RiskPolicyRepository repository, PolicyAuditRepository auditRepository) {
+    public RiskPolicyService(
+            RiskPolicyRepository repository,
+            PolicyAuditRepository auditRepository,
+            MinimumWageService minimumWageService,
+            PolicyRuleFactory ruleFactory,
+            PolicyVariableRepository variableRepository,
+            RiskGroupService riskGroupService) {
         this.repository = repository;
         this.auditRepository = auditRepository;
+        this.minimumWageService = minimumWageService;
+        this.ruleFactory = ruleFactory;
+        this.variableRepository = variableRepository;
+        this.riskGroupService = riskGroupService;
     }
 
     public RiskPolicy getCurrent() {
@@ -47,35 +68,126 @@ public class RiskPolicyService {
                         HttpStatus.NOT_FOUND, "No hay una política de riesgo vigente"));
     }
 
+    /** Historial completo: cada versión es un registro propio, así que se listan todas. */
     public List<PolicyAuditEvent> auditCurrent() {
-        RiskPolicy current = getCurrent();
-        return auditRepository.findByPolicyIdOrderByCreatedAtAscIdAsc(current.getId());
+        getCurrent();
+        return auditRepository.findAllByOrderByCreatedAtAscIdAsc();
     }
 
+    public List<PolicyVariable> variables() {
+        return variableRepository.findAllByOrderByCodeAsc();
+    }
+
+    /**
+     * Cada guardado crea una versión nueva e inmutable: la vigente pasa a RETIRED y la nueva
+     * apunta a ella con parent_policy_id. Así una evaluación puede citar la versión exacta.
+     */
     @Transactional
     public RiskPolicy saveCurrent(PolicyRequest request, String actor, String role) {
         requireEditor(role);
         String changeReason = requireChangeReason(request.changeReason());
-        RiskPolicy policy = repository.findFirstByActiveTrueOrderByIdDesc()
-                .orElseGet(RiskPolicy::new);
-        boolean creating = policy.getId() == null;
+        RiskPolicy current = repository.findFirstByActiveTrueOrderByIdDesc().orElse(null);
 
+        RiskPolicy policy = new RiskPolicy();
         applyRequest(policy, request, actor);
         requireCatchAllRule(policy);
-        policy.setActive(true);
-        policy.setChangeReason(changeReason);
-        policy.setUpdatedAt(Instant.now());
-        if (creating) {
-            policy.setCreatedBy(actor);
-            policy.setRevision(1);
+        if (request.rules() != null) {
+            ruleFactory.build(request.rules()).forEach(policy::addRule);
+        } else if (current != null) {
+            current.getRules().forEach(rule -> policy.addRule(rule.copy()));
         } else {
-            int currentRevision = policy.getRevision() == null ? 1 : policy.getRevision();
-            policy.setRevision(currentRevision + 1);
+            ruleFactory.build(DefaultPolicyRules.RULES).forEach(policy::addRule);
         }
 
+        Instant now = Instant.now();
+        if (current != null) {
+            current.setActive(false);
+            current.setStatus("RETIRED");
+            current.setRetiredAt(now);
+            repository.saveAndFlush(current);
+            policy.setParentPolicyId(current.getId());
+            policy.setRevision((current.getRevision() == null ? 1 : current.getRevision()) + 1);
+        } else {
+            policy.setRevision(1);
+        }
+        policy.setActive(true);
+        policy.setStatus("ACTIVE");
+        policy.setCreatedBy(actor);
+        policy.setChangeReason(changeReason);
+        policy.setUpdatedAt(now);
+
         RiskPolicy saved = repository.saveAndFlush(policy);
-        recordAudit(saved, creating ? "CREATED" : "UPDATED", actor, changeReason);
+        recordAudit(saved, current == null ? "CREATED" : "UPDATED", actor, changeReason);
         return saved;
+    }
+
+    /** Reglas de la versión activa con los umbrales resueltos, para que risks-service las aplique y copie. */
+    public ActivePolicyRulesResponse activeRules() {
+        RiskPolicy policy = getCurrent();
+        Map<String, PolicyVariable> catalog = variableRepository.findAll().stream()
+                .collect(Collectors.toMap(PolicyVariable::getCode, Function.identity()));
+        boolean needsWage = policy.getRules().stream()
+                .flatMap(rule -> rule.getConditions().stream())
+                .anyMatch(condition -> condition.getReferenceCode() != null);
+        Integer wageYear = needsWage ? minimumWageService.currentYear() : null;
+        BigDecimal wage = needsWage ? minimumWageService.currentBaseSalary() : null;
+
+        List<ActivePolicyRulesResponse.Rule> rules = policy.getRules().stream()
+                .map(rule -> new ActivePolicyRulesResponse.Rule(
+                        rule.getCode(),
+                        rule.getName(),
+                        rule.getMessage(),
+                        rule.getAction(),
+                        rule.getConditions().stream()
+                                .map(condition -> resolve(condition, catalog, wageYear, wage))
+                                .toList(),
+                        rule.getStage(),
+                        rule.getRequiredRole()))
+                .toList();
+        // Fórmulas de las variables derivadas que usan las reglas, directamente o como comparación.
+        List<ActivePolicyRulesResponse.DerivedVariable> derived = policy.getRules().stream()
+                .flatMap(rule -> rule.getConditions().stream())
+                .flatMap(condition -> java.util.stream.Stream.of(
+                        condition.getVariableCode(), condition.getCompareVariableCode()))
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .map(catalog::get)
+                .filter(variable -> variable != null && PolicyVariable.DERIVED.equals(variable.getSourceType()))
+                .map(variable -> new ActivePolicyRulesResponse.DerivedVariable(
+                        variable.getCode(), variable.getLabel(), variable.getExpression()))
+                .toList();
+        List<ActivePolicyRulesResponse.RiskGroupBand> groups = riskGroupService.findAll().stream()
+                .filter(group -> "ACTIVE".equals(group.getStatus()))
+                .map(group -> new ActivePolicyRulesResponse.RiskGroupBand(
+                        group.getCode(), group.getName(), group.getMinScore(), group.getMaxScore(),
+                        group.getRiskLevel(), group.getDecision()))
+                .toList();
+        return new ActivePolicyRulesResponse(policy.getId(), policy.getRevision(), groups, rules, derived);
+    }
+
+    private ActivePolicyRulesResponse.Condition resolve(
+            PolicyRuleCondition condition,
+            Map<String, PolicyVariable> catalog,
+            Integer wageYear,
+            BigDecimal wage) {
+        PolicyVariable variable = catalog.get(condition.getVariableCode());
+        if (condition.getCompareVariableCode() != null) {
+            PolicyVariable other = catalog.get(condition.getCompareVariableCode());
+            return new ActivePolicyRulesResponse.Condition(
+                    variable.getCode(), variable.getLabel(), variable.getDataType(), condition.getOperator(),
+                    null, null, null, null, condition.getMultiplier(), condition.getGroupIndex(),
+                    other.getCode(), other.getLabel());
+        }
+        if (condition.getReferenceCode() == null) {
+            return new ActivePolicyRulesResponse.Condition(
+                    variable.getCode(), variable.getLabel(), variable.getDataType(), condition.getOperator(),
+                    condition.getLiteralValue(), null, null, null, null, condition.getGroupIndex(), null, null);
+        }
+        BigDecimal threshold = wage.multiply(condition.getMultiplier()).setScale(2, RoundingMode.HALF_UP);
+        return new ActivePolicyRulesResponse.Condition(
+                variable.getCode(), variable.getLabel(), variable.getDataType(), condition.getOperator(),
+                threshold.toPlainString(), condition.getReferenceCode(), wageYear, wage, condition.getMultiplier(),
+                condition.getGroupIndex(), null, null);
     }
 
     public ApprovalRuleDecision resolveApprovalRule(ApprovalRuleLookupRequest request) {
@@ -147,7 +259,7 @@ public class RiskPolicyService {
         policy.setHighRiskAnnualRate(validateRate(
                 request.highRiskAnnualRate(), DEFAULT_HIGH_RISK_ANNUAL_RATE, "highRiskAnnualRate"));
         policy.setMinimumMonthlyIncome(request.minimumMonthlyIncome() == null
-                ? MINIMUM_MONTHLY_INCOME
+                ? minimumWageService.currentBaseSalary()
                 : positive(request.minimumMonthlyIncome(), "minimumMonthlyIncome"));
         policy.setMaxPaymentToIncomeRatio(request.maxPaymentToIncomeRatio() == null
                 ? new BigDecimal("30.00")

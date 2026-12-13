@@ -104,4 +104,15 @@ export class RiskList implements OnInit {
   levelClass(level: string | null): string {
     return level ? `risk-${level.toLowerCase()}` : 'risk-unknown';
   }
+
+  /** Automáticas: score de buró y grupo. Manuales: decisión con motivo (o puntaje heredado). */
+  scoreLabel(risk: RiskEvaluation): string {
+    if (risk.bureauScore !== null && risk.bureauScore !== undefined) {
+      return `${risk.bureauScore}/999 · ${risk.riskGroup ?? 'sin grupo'}`;
+    }
+    if (risk.manualReason) {
+      return 'Decisión manual';
+    }
+    return risk.score === null ? '—' : `${risk.score}/100 (manual, anterior)`;
+  }
 }

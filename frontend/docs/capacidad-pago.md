@@ -84,7 +84,7 @@ Sin tocar código:
 
 | Objetivo                          | Dónde                                                                                                                           | Quién                         |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Score de una solicitud concreta   | Evaluación manual en `/risks/new`                                                                                               | `ANALISTA_RIESGOS`            |
+| Decisión manual con motivo        | Evaluación manual en `/risks/new`                                                                                               | `ANALISTA_RIESGOS`            |
 | Corte de score y autoaprobación   | Política activa: `minScore`, `maxAmountAutoApprove`                                                                             | `GERENTE_RIESGO` (aprobación) |
 | Ingreso mínimo, RCI y DTI máximos | Política activa: `minimumMonthlyIncome`, `maxPaymentToIncomeRatio`, `maxDebtToIncomeRatio`, `requireCodebtorBelowMinimumIncome` | `GERENTE_RIESGO` (aprobación) |
 | Comportamiento en demo            | `src/app/core/demo/demo-data.ts` y `demo-store.service.ts`                                                                      | Frontend                      |

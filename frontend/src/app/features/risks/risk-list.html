@@ -61,7 +61,7 @@
             <tr>
               <th scope="col">ID</th>
               <th scope="col">Solicitud</th>
-              <th scope="col">Score</th>
+              <th scope="col">Buró / grupo</th>
               <th scope="col">Resultado</th>
               <th scope="col">Nivel</th>
               @if (canReadPolicies()) {
@@ -79,7 +79,12 @@
                     #{{ risk.creditRequestId }}
                   </a>
                 </td>
-                <td class="numeric">{{ risk.score }}/100</td>
+                <td class="numeric">
+                  {{ scoreLabel(risk) }}
+                  @if (risk.manualReason) {
+                    <span class="cell-subtitle">{{ risk.manualReason }}</span>
+                  }
+                </td>
                 <td>
                   <span [class]="resultClass(risk.result)">
                     {{ resultLabels[risk.result] }}
@@ -116,8 +121,13 @@
             </div>
             <dl class="mobile-meta">
               <div>
-                <dt>Score</dt>
-                <dd>{{ risk.score }}/100</dd>
+                <dt>Buró / grupo</dt>
+                <dd>
+                  {{ scoreLabel(risk) }}
+                  @if (risk.manualReason) {
+                    <span class="cell-subtitle">{{ risk.manualReason }}</span>
+                  }
+                </dd>
               </div>
               <div>
                 <dt>Nivel</dt>

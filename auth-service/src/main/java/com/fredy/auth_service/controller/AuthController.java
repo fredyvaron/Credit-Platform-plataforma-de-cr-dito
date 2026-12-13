@@ -1,42 +1,59 @@
 package com.fredy.auth_service.controller;
 
+import com.fredy.auth_service.dto.ChangePasswordRequest;
+import com.fredy.auth_service.dto.CreateUserRequest;
 import com.fredy.auth_service.dto.LoginRequest;
 import com.fredy.auth_service.dto.LoginResponse;
-import com.fredy.auth_service.entity.AppUser;
-import com.fredy.auth_service.repository.AppUserRepository;
-import com.fredy.auth_service.security.JwtService;
+import com.fredy.auth_service.dto.ResetPasswordRequest;
+import com.fredy.auth_service.dto.UserResponse;
+import com.fredy.auth_service.service.LoginService;
+import com.fredy.auth_service.service.UserAdminService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
-    private final AuthenticationManager authenticationManager;
-    private final AppUserRepository userRepository;
-    private final JwtService jwtService;
+    private final LoginService loginService;
+    private final UserAdminService userAdminService;
 
-    public AuthController(
-            AuthenticationManager authenticationManager,
-            AppUserRepository userRepository,
-            JwtService jwtService) {
-        this.authenticationManager = authenticationManager;
-        this.userRepository = userRepository;
-        this.jwtService = jwtService;
+    public AuthController(LoginService loginService, UserAdminService userAdminService) {
+        this.loginService = loginService;
+        this.userAdminService = userAdminService;
     }
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.username(), request.password()));
+        return ResponseEntity.ok(loginService.login(request));
+    }
 
-        AppUser user = userRepository.findByUsername(authentication.getName())
-                .orElseThrow(() -> new IllegalStateException("Usuario autenticado sin registro"));
+    @PostMapping("/change-password")
+    public ResponseEntity<Void> changePassword(
+            Authentication authentication,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        loginService.changePassword(authentication.getName(), request);
+        return ResponseEntity.noContent().build();
+    }
 
-        String token = jwtService.issue(user.getUsername(), user.getRole(), user.getOfficeCode());
-        return ResponseEntity.ok(new LoginResponse(token, user.getRole(), user.getOfficeCode()));
+    @PostMapping("/admin/users")
+    public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(userAdminService.create(request));
+    }
+
+    @PostMapping("/admin/users/{username}/reset-password")
+    public ResponseEntity<Void> resetPassword(
+            @PathVariable String username,
+            @Valid @RequestBody ResetPasswordRequest request) {
+        userAdminService.resetPassword(username, request.temporaryPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/admin/users/{username}/disable")
+    public ResponseEntity<Void> disable(@PathVariable String username) {
+        userAdminService.disable(username);
+        return ResponseEntity.noContent().build();
     }
 }

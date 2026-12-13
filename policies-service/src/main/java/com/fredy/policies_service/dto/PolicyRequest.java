@@ -27,5 +27,7 @@ public record PolicyRequest(
         @DecimalMin("0.01") @DecimalMax("100.00") BigDecimal maxPaymentToIncomeRatio,
         @DecimalMin("0.01") @DecimalMax("100.00") BigDecimal maxDebtToIncomeRatio,
         Boolean requireCodebtorBelowMinimumIncome,
-        @NotBlank @Size(max = 1000) String changeReason) {
+        @NotBlank @Size(max = 1000) String changeReason,
+        // null = conservar las reglas de la versión vigente; lista vacía = quitar todas.
+        @Size(max = 50) List<@jakarta.validation.Valid PolicyRuleRequest> rules) {
 }

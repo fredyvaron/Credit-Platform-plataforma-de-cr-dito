@@ -6,10 +6,14 @@ import com.fredy.credits_service.client.OfficeDirectoryClient;
 import com.fredy.credits_service.client.OfficeInfo;
 import com.fredy.credits_service.client.PolicyRuleClient;
 import com.fredy.credits_service.client.PolicyRuleSnapshot;
+import com.fredy.credits_service.client.RiskEvaluationDetail;
+import com.fredy.credits_service.client.RiskEvaluationInput;
 import com.fredy.credits_service.client.RiskEvaluationSnapshot;
 import com.fredy.credits_service.client.RiskServiceClient;
+import com.fredy.credits_service.client.StageEvaluationResult;
 import com.fredy.credits_service.dto.CoDebtorRequest;
 import com.fredy.credits_service.dto.ComplianceReviewRequest;
+import com.fredy.credits_service.dto.CorrectCreditRequest;
 import com.fredy.credits_service.dto.CreateCreditRequest;
 import com.fredy.credits_service.dto.DisbursementRequest;
 import com.fredy.credits_service.entity.AmortizationMethod;
@@ -21,6 +25,8 @@ import com.fredy.credits_service.entity.CreditStatus;
 import com.fredy.credits_service.entity.FinancialDecision;
 import com.fredy.credits_service.exception.RemoteServiceException;
 import com.fredy.credits_service.exception.ResourceNotFoundException;
+import com.fredy.credits_service.entity.CreditDocumentType;
+import com.fredy.credits_service.repository.CreditDocumentRepository;
 import com.fredy.credits_service.repository.CreditRequestRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -48,6 +54,8 @@ public class CreditRequestService {
     private final PolicyRuleClient policyRuleClient;
     private final InstallmentPlanCalculator installmentPlanCalculator;
     private final BankAccountEncryptionService bankAccountEncryptionService;
+    private final CreditDocumentRepository documents;
+    private final CreditMetrics metrics;
 
     public CreditRequestService(
             CreditRequestRepository repository,
@@ -56,7 +64,9 @@ public class CreditRequestService {
             RiskServiceClient riskService,
             PolicyRuleClient policyRuleClient,
             InstallmentPlanCalculator installmentPlanCalculator,
-            BankAccountEncryptionService bankAccountEncryptionService) {
+            BankAccountEncryptionService bankAccountEncryptionService,
+            CreditDocumentRepository documents,
+            CreditMetrics metrics) {
         this.repository = repository;
         this.clientDirectory = clientDirectory;
         this.officeDirectory = officeDirectory;
@@ -64,22 +74,54 @@ public class CreditRequestService {
         this.policyRuleClient = policyRuleClient;
         this.installmentPlanCalculator = installmentPlanCalculator;
         this.bankAccountEncryptionService = bankAccountEncryptionService;
+        this.documents = documents;
+        this.metrics = metrics;
     }
 
-    public List<CreditRequest> findAll() { return repository.findAll(); }
+    public List<CreditRequest> findAll(String role, String officeCode) {
+        String scope = OfficeAccess.scopedOffice(role, officeCode);
+        return scope == null ? repository.findAll() : repository.findAllByOfficeCode(scope);
+    }
 
     @Transactional(readOnly = true)
-    public CreditRequest findDetail(Long id) {
-        return repository.findWithInstallmentsById(id)
+    public CreditRequest findDetail(Long id, String role, String officeCode) {
+        CreditRequest credit = repository.findWithInstallmentsById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Solicitud no encontrada"));
+        OfficeAccess.requireAccess(credit.getOfficeCode(), role, officeCode);
+        return credit;
     }
 
-    public CreditRequest create(CreateCreditRequest request, String createdBy) {
+    public CreditRequest create(
+            CreateCreditRequest request, String createdBy, String role, String officeCode) {
+        return create(request, createdBy, role, officeCode, null);
+    }
+
+    public CreditRequest create(
+            CreateCreditRequest request,
+            String createdBy,
+            String role,
+            String officeCode,
+            String idempotencyKey) {
+        String key = trimToNull(idempotencyKey);
+        if (key != null) {
+            CreditRequest existing = repository.findByIdempotencyKey(key).orElse(null);
+            if (existing != null) {
+                return requireSameCreator(existing, createdBy);
+            }
+        }
         ClientInfo client = clientDirectory.findById(request.clientId());
+        requireBirthDate(client);
         if (client.officeId() == null) {
             throw new IllegalArgumentException("El cliente no tiene una oficina asignada");
         }
         OfficeInfo office = officeDirectory.findById(client.officeId());
+        if (OfficeAccess.scopedOffice(role, officeCode) != null
+                && !Objects.equals(office.code(), officeCode)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El cliente pertenece a la oficina " + office.code()
+                            + "; solo puede crear solicitudes para clientes de su oficina");
+        }
 
         CreditRequest credit = new CreditRequest();
         credit.setClientId(client.id());
@@ -91,8 +133,10 @@ public class CreditRequestService {
         credit.setOfficeCode(office.code());
         credit.setOfficeRiskLevel(office.riskLevel());
         credit.setAmortizationMethod(request.amortizationMethod());
+        credit.setIdempotencyKey(key);
         applyFinancialData(credit, request);
         CreditRequest saved = repository.save(credit);
+        metrics.created();
         try {
             return evaluateAndApplyRisk(saved, client);
         } catch (RemoteServiceException exception) {
@@ -104,7 +148,7 @@ public class CreditRequestService {
         }
     }
 
-    public CreditRequest retryRiskEvaluation(Long id, String username, String role) {
+    public CreditRequest retryRiskEvaluation(Long id, String username, String role, String officeCode) {
         CreditRequest credit = findById(id);
         if (credit.getStatus() != CreditStatus.PENDING_RISK) {
             throw new IllegalStateException(
@@ -116,7 +160,9 @@ public class CreditRequestService {
                     HttpStatus.FORBIDDEN,
                     "Solo el asesor que creó la solicitud puede reintentar la evaluación");
         }
+        validateOfficeScope(credit, role, officeCode);
         ClientInfo client = clientDirectory.findById(credit.getClientId());
+        requireBirthDate(client);
         return evaluateAndApplyRisk(credit, client);
     }
 
@@ -182,7 +228,7 @@ public class CreditRequestService {
             String reason) {
         CreditRequest credit = findById(id);
 
-        if (credit.getRiskScore() == null) {
+        if (credit.getRiskEvaluationId() == null) {
             throw new IllegalStateException("La solicitud no tiene evaluación de riesgo");
         }
         if ("REJECTED".equals(credit.getRiskResult())) {
@@ -207,11 +253,22 @@ public class CreditRequestService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El token no contiene un rol");
         }
 
-        boolean override = !credit.getRequiredApprovalRole().equals(role);
+        // Reglas de la etapa de aprobación: BLOCK impide aprobar; REQUIRE_ROLE escala la aprobación
+        // a los roles indicados en lugar del rol de la regla de aprobación.
+        StageEvaluationResult stage = evaluateStage(credit, "APPROVAL", username, role);
+        if (StageEvaluationResult.BLOCK.equals(stage.outcome())) {
+            throw new IllegalStateException("La política de riesgo impide aprobar: " + stage.messages());
+        }
+        List<String> allowedRoles = StageEvaluationResult.REQUIRE_ROLE.equals(stage.outcome())
+                ? stage.requiredRoles()
+                : List.of(credit.getRequiredApprovalRole());
+        boolean override = !allowedRoles.contains(role);
         if (override && !RISK_MANAGER.equals(role)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "La solicitud requiere el rol " + credit.getRequiredApprovalRole());
+                    "La solicitud requiere el rol " + String.join(" o ", allowedRoles)
+                            + (allowedRoles.equals(List.of(credit.getRequiredApprovalRole()))
+                            ? "" : " por la política de riesgo: " + stage.messages()));
         }
         if (credit.isApprovalOfficeScoped()
                 && !Objects.equals(credit.getOfficeCode(), officeCode)
@@ -240,6 +297,7 @@ public class CreditRequestService {
         credit.setOverrideApplied(override);
         credit.setApprovalReason(override ? reason.trim() : null);
         credit.setApprovedAt(approvedAt);
+        metrics.approved();
         return repository.save(credit);
     }
 
@@ -270,6 +328,7 @@ public class CreditRequestService {
         credit.setRejectedBy(username);
         credit.setRejectedAt(Instant.now());
         credit.setRejectionReason(reason.trim());
+        metrics.rejected();
         return repository.save(credit);
     }
 
@@ -282,8 +341,15 @@ public class CreditRequestService {
             String officeCode) {
         CreditRequest credit = findById(id);
         validateOfficeScope(credit, role, officeCode);
+        if (credit.getStatus() == CreditStatus.DISBURSED) {
+            return credit;
+        }
         if (credit.getStatus() != CreditStatus.APPROVED) {
             throw new IllegalStateException("Solo se puede desembolsar una solicitud aprobada");
+        }
+        StageEvaluationResult stage = evaluateStage(credit, "DISBURSEMENT", username, role);
+        if (!StageEvaluationResult.PASS.equals(stage.outcome())) {
+            throw new IllegalStateException("La política de riesgo impide desembolsar: " + stage.messages());
         }
         if (request != null) {
             credit.setDisbursementBankName(trimToNull(request.bankName()));
@@ -301,23 +367,40 @@ public class CreditRequestService {
         credit.setStatus(CreditStatus.DISBURSED);
         credit.setDisbursedBy(username);
         credit.setDisbursedAt(Instant.now());
+        metrics.disbursed();
         return repository.save(credit);
     }
 
     private CreditRequest evaluateAndApplyRisk(CreditRequest credit, ClientInfo client) {
-        RiskEvaluationSnapshot evaluation = riskService.evaluate(
+        RiskEvaluationSnapshot evaluation = riskService.evaluate(new RiskEvaluationInput(
                 credit.getId(),
+                credit.getRiskAttempt() == null ? 1 : credit.getRiskAttempt(),
+                client.id(),
                 client.segment(),
+                client.documentNumber(),
+                client.clientType(),
+                client.birthDate(),
                 credit.getRequestedAmount(),
-                credit.getTermMonths());
+                credit.getTermMonths(),
+                credit.getMonthlyIncome()));
 
-        credit.setRiskScore(evaluation.score());
+        // Score de buró (0-999); el puntaje interno ya no existe. Se conserva el grupo de la decisión.
+        credit.setRiskScore(evaluation.bureauScore());
+        credit.setRiskGroup(evaluation.riskGroup());
         credit.setRiskResult(evaluation.result());
         credit.setRiskEvaluationId(evaluation.id());
         credit.setClientRiskLevel(evaluation.riskLevel());
 
+        if (RiskEvaluationSnapshot.RETURN_FOR_CORRECTION.equals(evaluation.result())) {
+            credit.setStatus(CreditStatus.RETURNED_FOR_CORRECTION);
+            credit.setRiskReturnReason(returnReason(evaluation));
+            return repository.save(credit);
+        }
+        credit.setRiskReturnReason(null);
+
         if ("REJECTED".equals(evaluation.result())) {
             credit.setStatus(CreditStatus.REJECTED);
+            metrics.rejected();
             return repository.save(credit);
         }
 
@@ -499,6 +582,15 @@ public class CreditRequestService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    private CreditRequest requireSameCreator(CreditRequest credit, String createdBy) {
+        if (!Objects.equals(credit.getCreatedBy(), createdBy)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "La clave de idempotencia ya fue usada por otro usuario");
+        }
+        return credit;
+    }
+
     private void ensureFinancialTerms(CreditRequest credit) {
         if (credit.getAnnualInterestRate() != null && credit.getAmortizationMethod() != null) {
             return;
@@ -554,20 +646,128 @@ public class CreditRequestService {
         credit.setPlanFrozenAt(frozenAt);
     }
 
+    /**
+     * El asesor que creó la solicitud corrige los datos devueltos por las reglas de riesgo y la
+     * reenvía: se abre un intento nuevo de evaluación (clave distinta en risks-service).
+     */
+    public CreditRequest resubmitAfterCorrection(
+            Long id, CorrectCreditRequest request, String username, String role, String officeCode) {
+        CreditRequest credit = findById(id);
+        if (credit.getStatus() != CreditStatus.RETURNED_FOR_CORRECTION) {
+            throw new IllegalStateException(
+                    "Solo se puede reenviar una solicitud devuelta para corrección");
+        }
+        if (!"ASESOR_COMERCIAL".equals(role) || !Objects.equals(credit.getCreatedBy(), username)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Solo el asesor que creó la solicitud puede corregirla");
+        }
+        validateOfficeScope(credit, role, officeCode);
+        if (request.requestedAmount() != null) {
+            credit.setRequestedAmount(request.requestedAmount());
+        }
+        if (request.termMonths() != null) {
+            credit.setTermMonths(request.termMonths());
+        }
+        if (request.monthlyIncome() != null) {
+            credit.setMonthlyIncome(request.monthlyIncome());
+        }
+        if (request.otherMonthlyObligations() != null) {
+            credit.setOtherMonthlyObligations(request.otherMonthlyObligations());
+        }
+        if (request.incomeProofReference() != null && !request.incomeProofReference().isBlank()) {
+            credit.setIncomeProofReference(request.incomeProofReference().trim());
+        }
+        int attempt = credit.getRiskAttempt() == null ? 1 : credit.getRiskAttempt();
+        if (attempt >= 100) {
+            throw new IllegalStateException("La solicitud alcanzó el máximo de intentos de evaluación");
+        }
+        credit.setRiskAttempt(attempt + 1);
+        credit.setCorrectionReason(request.reason().trim());
+        credit.setCorrectedBy(username);
+        credit.setCorrectedAt(Instant.now());
+        credit.setStatus(CreditStatus.PENDING_RISK);
+        CreditRequest saved = repository.save(credit);
+
+        ClientInfo client = clientDirectory.findById(saved.getClientId());
+        requireBirthDate(client);
+        try {
+            return evaluateAndApplyRisk(saved, client);
+        } catch (RemoteServiceException exception) {
+            throw new RemoteServiceException(
+                    exception.getStatus(),
+                    "La corrección quedó guardada y la solicitud " + saved.getId()
+                            + " permanece en PENDING_RISK; reintente con POST /api/credits/"
+                            + saved.getId() + "/retry-risk. " + exception.getMessage());
+        }
+    }
+
+    /** Evaluaciones de aprobación y desembolso, con el mismo alcance por oficina que el detalle. */
+    public List<StageEvaluationResult> stageEvaluations(Long id, String role, String officeCode) {
+        CreditRequest credit = findById(id);
+        OfficeAccess.requireAccess(credit.getOfficeCode(), role, officeCode);
+        return riskService.stageEvaluations(id);
+    }
+
+    /**
+     * Datos de la solicitud para las reglas de etapa. Identidad y rol salen del JWT; grupo y score
+     * de buró los toma risks de la evaluación de análisis, no de esta solicitud.
+     */
+    private StageEvaluationResult evaluateStage(CreditRequest credit, String stage, String username, String role) {
+        ClientInfo client = clientDirectory.findById(credit.getClientId());
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("creditRequestId", credit.getId());
+        body.put("stage", stage);
+        body.put("requestedBy", username);
+        body.put("requestedRole", role);
+        body.put("requestedAmount", credit.getRequestedAmount());
+        body.put("termMonths", credit.getTermMonths());
+        body.put("clientType", client.clientType() == null ? "PERSONA_NATURAL" : client.clientType());
+        body.put("birthDate", client.birthDate() == null ? null : client.birthDate().toString());
+        body.put("monthlyIncome", credit.getMonthlyIncome());
+        body.put("otherMonthlyObligations", credit.getOtherMonthlyObligations());
+        body.put("paymentToIncomeRatio", credit.getPaymentToIncomeRatio());
+        body.put("debtToIncomeRatio", credit.getDebtToIncomeRatio());
+        body.put("incomeProofDocuments",
+                documents.countByCreditIdAndType(credit.getId(), CreditDocumentType.INCOME_PROOF));
+        return riskService.evaluateStage(body);
+    }
+
+    /** Detalle de la evaluación de riesgo; aplica el mismo alcance por oficina que el detalle del crédito. */
+    public RiskEvaluationDetail riskEvaluationDetail(Long id, String role, String officeCode) {
+        CreditRequest credit = findById(id);
+        OfficeAccess.requireAccess(credit.getOfficeCode(), role, officeCode);
+        return riskService.latestDetail(id);
+    }
+
+    private static String returnReason(RiskEvaluationSnapshot evaluation) {
+        String reason = evaluation.failedRules().stream()
+                .map(RiskEvaluationSnapshot.FailedRule::message)
+                .distinct()
+                .reduce((left, right) -> left + " | " + right)
+                .orElse("La solicitud incumple reglas de la política de riesgo");
+        return reason.length() > 1000 ? reason.substring(0, 1000) : reason;
+    }
+
+    private void requireBirthDate(ClientInfo client) {
+        if (!client.isLegalEntity() && client.birthDate() == null) {
+            throw new IllegalArgumentException(
+                    "El cliente no tiene fecha de nacimiento registrada. "
+                            + "Regístrela en la ficha del cliente antes de solicitar el crédito");
+        }
+    }
+
     private CreditRequest findById(Long id) {
         return repository.findWithInstallmentsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada"));
     }
 
+    /**
+     * Los roles de sucursal solo operan solicitudes de su oficina. Un token sin oficina o una
+     * solicitud sin oficina ya no pasan la validación: antes ambos casos se dejaban pasar.
+     */
     private void validateOfficeScope(CreditRequest credit, String role, String officeCode) {
-        if (credit.getOfficeCode() == null
-                || officeCode == null
-                || RISK_MANAGER.equals(role)
-                || "ANALISTA_RIESGOS".equals(role)
-                || "ANALISTA_CREDITO".equals(role)) {
-            return;
-        }
-        if (!Objects.equals(credit.getOfficeCode(), officeCode)) {
+        String scope = OfficeAccess.scopedOffice(role, officeCode);
+        if (scope != null && !Objects.equals(credit.getOfficeCode(), scope)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "La operación solo está permitida en la oficina " + credit.getOfficeCode());

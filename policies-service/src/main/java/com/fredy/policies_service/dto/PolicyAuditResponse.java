@@ -7,6 +7,7 @@ import java.time.Instant;
 public record PolicyAuditResponse(
         Long id,
         Long policyId,
+        Integer version,
         String action,
         String actor,
         String reason,
@@ -16,6 +17,7 @@ public record PolicyAuditResponse(
         return new PolicyAuditResponse(
                 event.getId(),
                 event.getPolicyId(),
+                event.getVersion(),
                 event.getAction(),
                 event.getActor(),
                 event.getReason(),

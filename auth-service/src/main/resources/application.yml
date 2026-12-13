@@ -20,13 +20,28 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     issuer: ${JWT_ISSUER:auth-service}
-    ttl: ${JWT_TTL:PT1H}
+    ttl: ${JWT_TTL:PT15M}
+  services:
+    employees-url: ${EMPLOYEES_SERVICE_URL:http://localhost:8083}
+  internal:
+    token: ${INTERNAL_SERVICE_TOKEN:}
+  bootstrap:
+    admin:
+      username: ${BOOTSTRAP_ADMIN_USERNAME:}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
 logging:
   pattern:

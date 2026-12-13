@@ -35,12 +35,17 @@ public class OfficeDirectoryClient {
                 .build();
     }
 
-    public void requireExists(Long officeId) {
+    public OfficeInfo findById(Long officeId) {
         try {
-            restClient.get()
+            OfficeInfo office = restClient.get()
                     .uri("/api/offices/{id}", officeId)
                     .retrieve()
-                    .toBodilessEntity();
+                    .body(OfficeInfo.class);
+            if (office == null) {
+                throw new RemoteServiceException(
+                        HttpStatus.BAD_GATEWAY, "Respuesta vacía de offices-service");
+            }
+            return office;
         } catch (HttpClientErrorException.NotFound exception) {
             throw new RemoteServiceException(HttpStatus.BAD_REQUEST, "Oficina no encontrada");
         } catch (RestClientException exception) {

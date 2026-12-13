@@ -34,7 +34,8 @@ public class InternalServiceAuthFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         String method = request.getMethod();
-        return !((HttpMethod.GET.matches(method) && "/api/policies/active".equals(path))
+        return !((HttpMethod.GET.matches(method)
+                        && ("/api/policies/active".equals(path) || "/api/policies/active/rules".equals(path)))
                 || (HttpMethod.POST.matches(method) && "/api/policies/approval-rule".equals(path)));
     }
 

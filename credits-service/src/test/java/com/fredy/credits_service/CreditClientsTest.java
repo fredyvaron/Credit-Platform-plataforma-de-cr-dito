@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -57,13 +58,14 @@ class CreditClientsTest {
                 .andExpect(header("Authorization", "Bearer test-token"))
                 .andExpect(header("X-Correlation-Id", "corr-123"))
                 .andRespond(withSuccess(
-                        "{\"id\":1,\"segment\":\"STANDARD\",\"officeId\":8}", MediaType.APPLICATION_JSON));
+                        "{\"id\":1,\"segment\":\"STANDARD\",\"officeId\":8,\"birthDate\":\"1990-05-17\"}", MediaType.APPLICATION_JSON));
 
         ClientInfo info = client.findById(1L);
 
         assertEquals(1L, info.id());
         assertEquals("STANDARD", info.segment());
         assertEquals(8L, info.officeId());
+        assertEquals(java.time.LocalDate.of(1990, 5, 17), info.birthDate());
         server.verify();
     }
 
@@ -87,27 +89,62 @@ class CreditClientsTest {
     void riskServiceSendsEvaluationRequest() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        RiskServiceClient client = new RiskServiceClient(builder, "http://risks");
+        RiskServiceClient client = new RiskServiceClient(builder, "http://risks", INTERNAL_TOKEN);
         authenticate();
 
         server.expect(requestTo("http://risks/api/risks/evaluate"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer test-token"))
+                .andExpect(header("X-Internal-Service-Token", INTERNAL_TOKEN))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(content().json("""
-                        {"creditRequestId":10,"clientSegment":"STANDARD","requestedAmount":4000,"termMonths":12}
+                        {"creditRequestId":10,"attempt":2,"clientId":1,"clientSegment":"STANDARD",
+                         "documentNumber":"1020304050","clientType":"PERSONA_NATURAL","birthDate":"1990-05-17",
+                         "requestedAmount":4000,"termMonths":12,"monthlyIncome":3000000}
                         """))
                 .andRespond(withSuccess(
                         "{\"id\":5,\"score\":85,\"result\":\"APPROVED\",\"riskLevel\":\"LOW\"}",
                         MediaType.APPLICATION_JSON));
 
-        RiskEvaluationSnapshot evaluation = client.evaluate(
-                10L, "STANDARD", new BigDecimal("4000.00"), 12);
+        RiskEvaluationSnapshot evaluation = client.evaluate(input());
 
         assertEquals(5L, evaluation.id());
         assertEquals(85, evaluation.score());
         assertEquals("APPROVED", evaluation.result());
         assertEquals("LOW", evaluation.riskLevel());
         server.verify();
+    }
+
+    @Test
+    void riskServiceMapsConflictToConflictStatus() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RiskServiceClient client = new RiskServiceClient(builder, "http://risks", INTERNAL_TOKEN);
+        server.expect(requestTo("http://risks/api/risks/evaluate"))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+
+        RemoteServiceException exception = assertThrows(RemoteServiceException.class,
+                () -> client.evaluate(input()));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+    }
+
+    @Test
+    void riskDetailNotFoundMapsToNotFound() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RiskServiceClient client = new RiskServiceClient(builder, "http://risks", INTERNAL_TOKEN);
+        server.expect(requestTo("http://risks/api/risks/credit/10/evaluation"))
+                .andExpect(header("X-Internal-Service-Token", INTERNAL_TOKEN))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThrows(com.fredy.credits_service.exception.ResourceNotFoundException.class,
+                () -> client.latestDetail(10L));
+    }
+
+    private static com.fredy.credits_service.client.RiskEvaluationInput input() {
+        return new com.fredy.credits_service.client.RiskEvaluationInput(
+                10L, 2, 1L, "STANDARD", "1020304050", "PERSONA_NATURAL", java.time.LocalDate.of(1990, 5, 17),
+                new BigDecimal("4000.00"), 12, new BigDecimal("3000000"));
     }
 
     @Test

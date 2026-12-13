@@ -42,6 +42,20 @@ public class CreditRequest {
     private Instant rejectedAt;
     @Column(length = 1000)
     private String rejectionReason;
+    @Column(name = "risk_attempt", nullable = false)
+    private Integer riskAttempt = 1;
+    @Column(name = "risk_return_reason", length = 1000)
+    private String riskReturnReason;
+    @Column(name = "idempotency_key", length = 120)
+    private String idempotencyKey;
+    @Column(name = "risk_group", length = 10)
+    private String riskGroup;
+    @Column(name = "correction_reason", length = 1000)
+    private String correctionReason;
+    @Column(name = "corrected_by")
+    private String correctedBy;
+    @Column(name = "corrected_at")
+    private java.time.Instant correctedAt;
     @Column(length = 255)
     private String disbursedBy;
     private Instant disbursedAt;
@@ -167,6 +181,20 @@ public class CreditRequest {
     public void setRejectedAt(Instant rejectedAt) { this.rejectedAt = rejectedAt; }
     public String getRejectionReason() { return rejectionReason; }
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public Integer getRiskAttempt() { return riskAttempt; }
+    public void setRiskAttempt(Integer riskAttempt) { this.riskAttempt = riskAttempt; }
+    public String getRiskGroup() { return riskGroup; }
+    public void setRiskGroup(String riskGroup) { this.riskGroup = riskGroup; }
+    public String getRiskReturnReason() { return riskReturnReason; }
+    public void setRiskReturnReason(String riskReturnReason) { this.riskReturnReason = riskReturnReason; }
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
+    public String getCorrectionReason() { return correctionReason; }
+    public void setCorrectionReason(String correctionReason) { this.correctionReason = correctionReason; }
+    public String getCorrectedBy() { return correctedBy; }
+    public void setCorrectedBy(String correctedBy) { this.correctedBy = correctedBy; }
+    public java.time.Instant getCorrectedAt() { return correctedAt; }
+    public void setCorrectedAt(java.time.Instant correctedAt) { this.correctedAt = correctedAt; }
     public String getDisbursedBy() { return disbursedBy; }
     public void setDisbursedBy(String disbursedBy) { this.disbursedBy = disbursedBy; }
     public Instant getDisbursedAt() { return disbursedAt; }

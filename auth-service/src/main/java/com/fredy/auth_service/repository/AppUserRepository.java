@@ -7,4 +7,10 @@ import java.util.Optional;
 
 public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     Optional<AppUser> findByUsername(String username);
+
+    Optional<AppUser> findByEmployeeId(Long employeeId);
+
+    boolean existsByUsername(String username);
+
+    boolean existsByRole(String role);
 }

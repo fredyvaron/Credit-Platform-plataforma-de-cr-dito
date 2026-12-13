@@ -52,3 +52,24 @@ databaseChangeLog:
       file: db/changelog/db.changelog-rejection.yaml
   - include:
       file: db/changelog/db.changelog-documents-disbursement.yaml
+  - include:
+      file: db/changelog/db.changelog-risk-correction.yaml
+  - include:
+      file: db/changelog/db.changelog-bureau-score.yaml
+  - changeSet:
+      id: 010-idempotency-key
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: credit_requests
+            columns:
+              - column:
+                  name: idempotency_key
+                  type: VARCHAR(120)
+        - createIndex:
+            tableName: credit_requests
+            indexName: uk_credit_requests_idempotency_key
+            unique: true
+            columns:
+              - column:
+                  name: idempotency_key

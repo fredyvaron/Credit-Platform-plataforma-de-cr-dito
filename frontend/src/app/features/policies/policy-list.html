@@ -7,11 +7,14 @@
         los cambios se aplican a las evaluaciones nuevas.
       </p>
     </div>
-    @if (canCreate()) {
-      <div class="page-actions">
+    <div class="page-actions">
+      <a mat-stroked-button routerLink="/policies/rules">Reglas</a>
+      <a mat-stroked-button routerLink="/policies/variables">Variables</a>
+      <a mat-stroked-button routerLink="/policies/reference">Salarios y grupos de riesgo</a>
+      @if (canCreate()) {
         <a mat-flat-button color="primary" routerLink="/policies/edit">Crear política</a>
-      </div>
-    }
+      }
+    </div>
   </header>
 
   @if (loading()) {
@@ -33,10 +36,6 @@
       </div>
       <h2>{{ item.policyName }}</h2>
       <dl class="policy-metrics">
-        <div>
-          <dt>Score mínimo</dt>
-          <dd>{{ item.minScore }}/100</dd>
-        </div>
         <div>
           <dt>Autoaprobación</dt>
           <dd>{{ formatMoney(item.maxAmountAutoApprove) }}</dd>

@@ -66,6 +66,8 @@ export class PolicyDetail implements OnInit {
         return 'Creación';
       case 'UPDATED':
         return 'Actualización';
+      case 'RULES_SEEDED':
+        return 'Reglas cargadas por migración';
       default:
         return action;
     }

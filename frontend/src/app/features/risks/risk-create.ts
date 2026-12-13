@@ -54,15 +54,15 @@ export class RiskCreate implements OnInit {
 
   readonly form = this.formBuilder.group({
     creditRequestId: this.formBuilder.control<number | null>(null, [Validators.required]),
-    score: this.formBuilder.control<number | null>(null, [
-      Validators.required,
-      Validators.min(0),
-      Validators.max(100),
-    ]),
     result: this.formBuilder.nonNullable.control<'APPROVED' | 'MANUAL_REVIEW' | 'REJECTED'>(
       'MANUAL_REVIEW',
       [Validators.required],
     ),
+    reason: this.formBuilder.nonNullable.control('', [
+      Validators.required,
+      Validators.minLength(10),
+      Validators.maxLength(500),
+    ]),
   });
 
   private readonly creditId = toSignal(this.form.controls.creditRequestId.valueChanges, {
@@ -98,17 +98,15 @@ export class RiskCreate implements OnInit {
       return;
     }
     const values = this.form.getRawValue();
-    if (values.creditRequestId === null || values.score === null) {
+    if (values.creditRequestId === null) {
       return;
     }
-    const session = this.auth.requireSession();
     this.submitting.set(true);
     this.risksApi
       .createManual({
         creditRequestId: values.creditRequestId,
-        score: values.score,
         result: values.result,
-        analystName: session.username,
+        reason: values.reason.trim(),
       })
       .subscribe({
         next: () => {

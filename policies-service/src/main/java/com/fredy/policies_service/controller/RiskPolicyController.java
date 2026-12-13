@@ -1,10 +1,12 @@
 package com.fredy.policies_service.controller;
 
+import com.fredy.policies_service.dto.ActivePolicyRulesResponse;
 import com.fredy.policies_service.dto.ApprovalRuleDecision;
 import com.fredy.policies_service.dto.ApprovalRuleLookupRequest;
 import com.fredy.policies_service.dto.PolicyAuditResponse;
 import com.fredy.policies_service.dto.PolicyRequest;
 import com.fredy.policies_service.dto.PolicyResponse;
+import com.fredy.policies_service.dto.PolicyVariableResponse;
 import com.fredy.policies_service.service.RiskPolicyService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
@@ -41,6 +43,16 @@ public class RiskPolicyController {
     @GetMapping("/active")
     public PolicyResponse getActive() {
         return PolicyResponse.from(service.getCurrent());
+    }
+
+    @GetMapping("/active/rules")
+    public ActivePolicyRulesResponse getActiveRules() {
+        return service.activeRules();
+    }
+
+    @GetMapping("/variables")
+    public List<PolicyVariableResponse> variables() {
+        return service.variables().stream().map(PolicyVariableResponse::from).toList();
     }
 
     @PostMapping("/approval-rule")

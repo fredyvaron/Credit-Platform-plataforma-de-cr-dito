@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-bureau-score-and-risk-group
+      author: fredy
+      comment: >
+        risk_score pasa a guardar el score de buró (0-999) en lugar del puntaje interno (0-100),
+        y se guarda el grupo de riesgo con que se decidió la solicitud.
+      changes:
+        - sql:
+            sql: ALTER TABLE credit_requests DROP CONSTRAINT ck_credit_requests_risk_score
+        - sql:
+            sql: ALTER TABLE credit_requests ADD CONSTRAINT ck_credit_requests_risk_score CHECK (risk_score IS NULL OR risk_score BETWEEN 0 AND 999)
+        - addColumn:
+            tableName: credit_requests
+            columns:
+              - column:
+                  name: risk_group
+                  type: VARCHAR(10)

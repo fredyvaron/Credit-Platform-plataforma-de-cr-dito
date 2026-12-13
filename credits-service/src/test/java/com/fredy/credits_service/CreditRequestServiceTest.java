@@ -6,10 +6,12 @@ import com.fredy.credits_service.client.OfficeDirectoryClient;
 import com.fredy.credits_service.client.OfficeInfo;
 import com.fredy.credits_service.client.PolicyRuleClient;
 import com.fredy.credits_service.client.PolicyRuleSnapshot;
+import com.fredy.credits_service.client.RiskEvaluationInput;
 import com.fredy.credits_service.client.RiskEvaluationSnapshot;
 import com.fredy.credits_service.client.RiskServiceClient;
 import com.fredy.credits_service.dto.CoDebtorRequest;
 import com.fredy.credits_service.dto.ComplianceReviewRequest;
+import com.fredy.credits_service.dto.CorrectCreditRequest;
 import com.fredy.credits_service.dto.CreateCreditRequest;
 import com.fredy.credits_service.dto.DisbursementRequest;
 import com.fredy.credits_service.dto.CreditResponse;
@@ -32,10 +34,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,6 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,9 +61,11 @@ class CreditRequestServiceTest {
     @Mock private ClientDirectoryClient clientDirectory;
     @Mock private OfficeDirectoryClient officeDirectory;
     @Mock private RiskServiceClient riskService;
+    @Mock private com.fredy.credits_service.repository.CreditDocumentRepository documents;
     @Mock private PolicyRuleClient policyRuleClient;
     @Mock private BankAccountEncryptionService bankAccountEncryptionService;
     @Spy private InstallmentPlanCalculator installmentPlanCalculator = new InstallmentPlanCalculator();
+    @Mock private com.fredy.credits_service.service.CreditMetrics creditMetrics;
 
     @InjectMocks private CreditRequestService service;
 
@@ -66,12 +74,13 @@ class CreditRequestServiceTest {
         stubApprovedRisk();
 
         CreditRequest created = service.create(
-                createRequest(null, BigDecimal.ZERO, false, false, null), "asesor");
+                createRequest(null, BigDecimal.ZERO, false, false, null), "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(10L, created.getId());
         assertEquals("asesor", created.getCreatedBy());
         assertEquals(CreditStatus.UNDER_RISK_REVIEW, created.getStatus());
-        assertEquals(85, created.getRiskScore());
+        assertEquals(780, created.getRiskScore(), "guarda el score de buró, no un puntaje interno");
+        assertEquals("GR2", created.getRiskGroup());
         assertEquals("APPROVED", created.getRiskResult());
         assertEquals(5L, created.getRiskEvaluationId());
         assertEquals("LOW", created.getClientRiskLevel());
@@ -83,15 +92,18 @@ class CreditRequestServiceTest {
         assertEquals(0, created.getTotalPayable().compareTo(
                 created.getRequestedAmount().add(created.getTotalInterest())));
         assertNull(created.getPlanFrozenAt());
+        verify(creditMetrics).created();
     }
 
     @Test
     void disbursementStoresActorAndEncryptedAccountMetadata() {
         CreditRequest approved = new CreditRequest();
         approved.setId(55L);
+        approved.setOfficeCode("CENTRAL");
         approved.setStatus(CreditStatus.APPROVED);
         approved.setRequestedAmount(new BigDecimal("5000000.00"));
         when(repository.findWithInstallmentsById(55L)).thenReturn(Optional.of(approved));
+        stage("PASS");
         when(repository.save(approved)).thenReturn(approved);
         when(bankAccountEncryptionService.encrypt("123456789012")).thenReturn("encrypted-value");
 
@@ -117,6 +129,7 @@ class CreditRequestServiceTest {
         assertEquals("Banco Ejemplo", result.getDisbursementBankName());
         assertEquals("TRX-123", result.getDisbursementReference());
         assertEquals(0, new BigDecimal("4900000.00").compareTo(result.getNetDisbursementAmount()));
+        verify(creditMetrics).disbursed();
     }
 
     @Test
@@ -125,7 +138,7 @@ class CreditRequestServiceTest {
 
         CreditRequest created = service.create(
                 createRequest(AmortizationMethod.AMERICAN, BigDecimal.ZERO, false, false, null),
-                "asesor");
+                "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(CreditStatus.UNDER_RISK_REVIEW, created.getStatus());
         assertEquals(AmortizationMethod.AMERICAN, created.getAmortizationMethod());
@@ -135,33 +148,145 @@ class CreditRequestServiceTest {
 
     @Test
     void createRejectsCreditWhenRiskRejects() {
-        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "STANDARD", 8L));
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "STANDARD", 8L, java.time.LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
         when(officeDirectory.findById(8L)).thenReturn(new OfficeInfo(8L, "CENTRAL", "MEDIUM"));
         saveAssigningId(10L);
-        when(riskService.evaluate(10L, "STANDARD", new BigDecimal("4000.00"), 12))
+        when(riskService.evaluate(any(RiskEvaluationInput.class)))
                 .thenReturn(new RiskEvaluationSnapshot(5L, 10, "REJECTED", "HIGH"));
 
         CreditRequest created = service.create(
-                createRequest(null, BigDecimal.ZERO, false, false, null), "asesor");
+                createRequest(null, BigDecimal.ZERO, false, false, null), "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(CreditStatus.REJECTED, created.getStatus());
         assertEquals("REJECTED", created.getRiskResult());
         assertEquals(5L, created.getRiskEvaluationId());
         assertNull(created.getRequiredApprovalRole());
+        verify(creditMetrics).rejected();
+    }
+
+    @Test
+    void createIsBlockedWhenClientHasNoBirthDate() {
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "STANDARD", 8L, null, "PERSONA_NATURAL", "1020304050"));
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.create(
+                        createRequest(null, BigDecimal.ZERO, false, false, null), "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
+
+        assertTrue(exception.getMessage().contains("fecha de nacimiento"));
+        verify(repository, never()).save(any(CreditRequest.class));
+        verifyNoInteractions(riskService);
+    }
+
+    @Test
+    void legalEntityWithoutBirthDateIsNotBlocked() {
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "PYME", 8L, null, "PERSONA_JURIDICA", "900123456"));
+        when(officeDirectory.findById(8L)).thenReturn(new OfficeInfo(8L, "CENTRAL", "MEDIUM"));
+        saveAssigningId(10L);
+        when(riskService.evaluate(any(RiskEvaluationInput.class)))
+                .thenReturn(new RiskEvaluationSnapshot(5L, 10, "REJECTED", "HIGH"));
+
+        CreditRequest created = service.create(
+                createRequest(null, BigDecimal.ZERO, false, false, null), "asesor", "ASESOR_COMERCIAL", "CENTRAL");
+
+        assertEquals(CreditStatus.REJECTED, created.getStatus());
+    }
+
+    @Test
+    void createReturnsCreditForCorrectionWhenPolicyRulesFire() {
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(
+                1L, "STANDARD", 8L, java.time.LocalDate.of(2009, 1, 1), "PERSONA_NATURAL", "1020304050"));
+        when(officeDirectory.findById(8L)).thenReturn(new OfficeInfo(8L, "CENTRAL", "MEDIUM"));
+        saveAssigningId(10L);
+        when(riskService.evaluate(any(RiskEvaluationInput.class))).thenReturn(new RiskEvaluationSnapshot(
+                5L, 70, "RETURN_FOR_CORRECTION", "MEDIUM", java.util.List.of(
+                        new RiskEvaluationSnapshot.FailedRule("AGE_MIN_18", "Edad mínima", "Debe tener 18 años"))));
+
+        CreditRequest created = service.create(
+                createRequest(null, BigDecimal.ZERO, false, false, null), "asesor", "ASESOR_COMERCIAL", "CENTRAL");
+
+        assertEquals(CreditStatus.RETURNED_FOR_CORRECTION, created.getStatus());
+        assertEquals("Debe tener 18 años", created.getRiskReturnReason());
+        assertNull(created.getRequiredApprovalRole());
+        org.mockito.Mockito.verifyNoInteractions(policyRuleClient);
+        ArgumentCaptor<RiskEvaluationInput> input = ArgumentCaptor.forClass(RiskEvaluationInput.class);
+        verify(riskService).evaluate(input.capture());
+        assertEquals(1, input.getValue().attempt());
+        assertEquals("1020304050", input.getValue().documentNumber());
+        assertEquals(java.time.LocalDate.of(2009, 1, 1), input.getValue().birthDate());
+        assertEquals(new BigDecimal("2000000.00"), input.getValue().monthlyIncome());
+        assertEquals(10L, input.getValue().creditRequestId());
+    }
+
+    @Test
+    void creatorResubmitsCorrectedCreditAsNewEvaluationAttempt() {
+        CreditRequest returned = returnedCredit();
+        when(repository.findWithInstallmentsById(10L)).thenReturn(Optional.of(returned));
+        when(repository.save(any(CreditRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(
+                1L, "STANDARD", 8L, java.time.LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
+        when(riskService.evaluate(any(RiskEvaluationInput.class))).thenReturn(new RiskEvaluationSnapshot(
+                6L, 70, "RETURN_FOR_CORRECTION", "MEDIUM", java.util.List.of(
+                        new RiskEvaluationSnapshot.FailedRule("GR_LOW_INCOME", "Ingreso", "Ingreso bajo"))));
+
+        CreditRequest updated = service.resubmitAfterCorrection(10L, new CorrectCreditRequest(
+                null, null, new BigDecimal("1800000.00"), null, null, "  Ingreso mal digitado  "),
+                "asesor", "ASESOR_COMERCIAL", "CENTRAL");
+
+        assertEquals(2, updated.getRiskAttempt());
+        assertEquals(new BigDecimal("1800000.00"), updated.getMonthlyIncome());
+        assertEquals("Ingreso mal digitado", updated.getCorrectionReason());
+        assertEquals("asesor", updated.getCorrectedBy());
+        assertEquals(CreditStatus.RETURNED_FOR_CORRECTION, updated.getStatus());
+        assertEquals("Ingreso bajo", updated.getRiskReturnReason());
+        ArgumentCaptor<RiskEvaluationInput> input = ArgumentCaptor.forClass(RiskEvaluationInput.class);
+        verify(riskService).evaluate(input.capture());
+        assertEquals(2, input.getValue().attempt());
+        assertEquals(new BigDecimal("1800000.00"), input.getValue().monthlyIncome());
+    }
+
+    @Test
+    void resubmitIsOnlyForCreatorAndReturnedCredits() {
+        CreditRequest returned = returnedCredit();
+        when(repository.findWithInstallmentsById(10L)).thenReturn(Optional.of(returned));
+        CorrectCreditRequest correction = new CorrectCreditRequest(null, null, null, null, null, "Corrección");
+
+        ResponseStatusException forbidden = assertThrows(ResponseStatusException.class,
+                () -> service.resubmitAfterCorrection(10L, correction, "otro-asesor", "ASESOR_COMERCIAL", "CENTRAL"));
+        assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
+
+        returned.setStatus(CreditStatus.UNDER_RISK_REVIEW);
+        assertThrows(IllegalStateException.class,
+                () -> service.resubmitAfterCorrection(10L, correction, "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
+        verify(repository, never()).save(any(CreditRequest.class));
+        org.mockito.Mockito.verifyNoInteractions(riskService);
+    }
+
+    private static CreditRequest returnedCredit() {
+        CreditRequest credit = new CreditRequest();
+        credit.setId(10L);
+        credit.setClientId(1L);
+        credit.setCreatedBy("asesor");
+        credit.setStatus(CreditStatus.RETURNED_FOR_CORRECTION);
+        credit.setRequestedAmount(new BigDecimal("4000.00"));
+        credit.setTermMonths(12);
+        credit.setMonthlyIncome(new BigDecimal("1000000.00"));
+        credit.setOfficeCode("CENTRAL");
+        credit.setRiskAttempt(1);
+        return credit;
     }
 
     @Test
     void createLeavesPendingRiskWhenRemoteEvaluationFails() {
-        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "STANDARD", 8L));
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "STANDARD", 8L, java.time.LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
         when(officeDirectory.findById(8L)).thenReturn(new OfficeInfo(8L, "CENTRAL", "MEDIUM"));
         saveAssigningId(10L);
-        when(riskService.evaluate(10L, "STANDARD", new BigDecimal("4000.00"), 12))
+        when(riskService.evaluate(any(RiskEvaluationInput.class)))
                 .thenThrow(new RemoteServiceException(HttpStatus.BAD_GATEWAY, "sin riesgo"));
 
         RemoteServiceException exception = assertThrows(RemoteServiceException.class,
                 () -> service.create(
                         createRequest(null, BigDecimal.ZERO, false, false, null),
-                        "asesor"));
+                        "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
 
         assertEquals(HttpStatus.BAD_GATEWAY, exception.getStatus());
         assertTrue(exception.getMessage().contains("PENDING_RISK"));
@@ -173,13 +298,57 @@ class CreditRequestServiceTest {
     }
 
     @Test
+    void branchAdviserCannotCreateCreditForClientOfAnotherOffice() {
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(
+                1L, "STANDARD", 9L, java.time.LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
+        when(officeDirectory.findById(9L)).thenReturn(new OfficeInfo(9L, "NORTE", "MEDIUM"));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.create(createRequest(null, BigDecimal.ZERO, false, false, null),
+                        "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(repository, org.mockito.Mockito.never()).save(any(CreditRequest.class));
+    }
+
+    @Test
+    void retryAndResubmitRequireTheCreditOffice() {
+        CreditRequest pending = new CreditRequest();
+        pending.setStatus(CreditStatus.PENDING_RISK);
+        pending.setCreatedBy("asesor");
+        pending.setOfficeCode("NORTE");
+        when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(pending));
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> service.retryRiskEvaluation(1L, "asesor", "ASESOR_COMERCIAL", "CENTRAL")).getStatusCode());
+
+        CreditRequest returned = returnedCredit();
+        returned.setOfficeCode("NORTE");
+        when(repository.findWithInstallmentsById(10L)).thenReturn(Optional.of(returned));
+        CorrectCreditRequest correction = new CorrectCreditRequest(null, null, null, null, null, "Dato corregido");
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> service.resubmitAfterCorrection(10L, correction, "asesor", "ASESOR_COMERCIAL", "CENTRAL"))
+                .getStatusCode());
+    }
+
+    @Test
+    void branchRoleWithoutOfficeInTokenCannotOperate() {
+        CreditRequest approved = new CreditRequest();
+        approved.setStatus(CreditStatus.APPROVED);
+        approved.setOfficeCode("CENTRAL");
+        when(repository.findWithInstallmentsById(55L)).thenReturn(Optional.of(approved));
+
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> service.disburse(55L, null, "cajero", "CAJERO", null)).getStatusCode());
+    }
+
+    @Test
     void retryRejectsCreditNotPendingRisk() {
         CreditRequest credit = new CreditRequest();
         credit.setStatus(CreditStatus.UNDER_RISK_REVIEW);
         when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
 
         assertThrows(IllegalStateException.class,
-                () -> service.retryRiskEvaluation(1L, "asesor", "ASESOR_COMERCIAL"));
+                () -> service.retryRiskEvaluation(1L, "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
     }
 
     @Test
@@ -190,7 +359,7 @@ class CreditRequestServiceTest {
         when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.retryRiskEvaluation(1L, "asesor", "ASESOR_COMERCIAL"));
+                () -> service.retryRiskEvaluation(1L, "asesor", "ASESOR_COMERCIAL", "CENTRAL"));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
     }
@@ -209,6 +378,7 @@ class CreditRequestServiceTest {
     void approveRequiresExactRole() {
         CreditRequest credit = underReview();
         when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("PASS");
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> service.approve(1L, "analista", "ANALISTA_CREDITO", "CENTRAL", null));
@@ -220,6 +390,7 @@ class CreditRequestServiceTest {
     void approveRejectsDifferentOfficeForScopedRule() {
         CreditRequest credit = underReview();
         when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("PASS");
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> service.approve(1L, "gerente", "GERENTE_SUCURSAL", "NORTE", null));
@@ -231,6 +402,7 @@ class CreditRequestServiceTest {
     void approveUsesStoredRuleAndAuditsApprover() {
         CreditRequest credit = underReview();
         when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("PASS");
         when(repository.save(credit)).thenReturn(credit);
 
         CreditRequest approved = service.approve(
@@ -244,12 +416,14 @@ class CreditRequestServiceTest {
         assertTrue(approved.getPlanFrozenAt() != null);
         assertEquals(12, approved.getInstallments().size());
         assertEquals(approved.getApprovedAt(), approved.getPlanFrozenAt());
+        verify(creditMetrics).approved();
     }
 
     @Test
     void riskManagerOverrideRequiresReason() {
         CreditRequest credit = underReview();
         when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("PASS");
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> service.approve(1L, "riesgo", "GERENTE_RIESGO", "NORTE", " "));
@@ -261,6 +435,7 @@ class CreditRequestServiceTest {
     void riskManagerCanOverrideWithAuditedReason() {
         CreditRequest credit = underReview();
         when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("PASS");
         when(repository.save(credit)).thenReturn(credit);
 
         CreditRequest approved = service.approve(
@@ -278,10 +453,10 @@ class CreditRequestServiceTest {
 
         CreditRequest created = service.create(
                 createRequest(null, BigDecimal.ZERO, false, false, null, "1000000.00"),
-                "asesor");
+                "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(CreditStatus.PENDING_CO_DEBTOR, created.getStatus());
-        assertEquals(85, created.getRiskScore());
+        assertEquals(780, created.getRiskScore());
         assertEquals("APPROVED", created.getRiskResult());
         assertEquals("GERENTE_SUCURSAL", created.getRequiredApprovalRole());
         assertEquals(FinancialDecision.CO_DEBTOR_REQUIRED, created.getFinancialDecision());
@@ -293,10 +468,10 @@ class CreditRequestServiceTest {
         stubApprovedRisk();
 
         CreditRequest created = service.create(
-                createRequest(null, BigDecimal.ZERO, true, false, null), "asesor");
+                createRequest(null, BigDecimal.ZERO, true, false, null), "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(CreditStatus.UNDER_COMPLIANCE_REVIEW, created.getStatus());
-        assertEquals(85, created.getRiskScore());
+        assertEquals(780, created.getRiskScore());
         assertEquals("APPROVED", created.getRiskResult());
         assertTrue(created.isComplianceRequired());
         assertEquals(ComplianceStatus.PENDING, created.getComplianceStatus());
@@ -307,10 +482,10 @@ class CreditRequestServiceTest {
         stubApprovedRisk();
 
         CreditRequest created = service.create(
-                createRequest(null, BigDecimal.ZERO, false, true, null), "asesor");
+                createRequest(null, BigDecimal.ZERO, false, true, null), "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(CreditStatus.UNDER_COMPLIANCE_REVIEW, created.getStatus());
-        assertEquals(85, created.getRiskScore());
+        assertEquals(780, created.getRiskScore());
         assertEquals("APPROVED", created.getRiskResult());
         assertTrue(created.isComplianceRequired());
         assertEquals(ComplianceStatus.PENDING, created.getComplianceStatus());
@@ -331,10 +506,10 @@ class CreditRequestServiceTest {
                 false);
 
         CreditRequest created = service.create(
-                createRequest(null, BigDecimal.ZERO, false, false, coDebtor), "asesor");
+                createRequest(null, BigDecimal.ZERO, false, false, coDebtor), "asesor", "ASESOR_COMERCIAL", "CENTRAL");
 
         assertEquals(CreditStatus.UNDER_COMPLIANCE_REVIEW, created.getStatus());
-        assertEquals(85, created.getRiskScore());
+        assertEquals(780, created.getRiskScore());
         assertEquals("APPROVED", created.getRiskResult());
         assertTrue(created.isComplianceRequired());
         assertEquals(ComplianceStatus.PENDING, created.getComplianceStatus());
@@ -409,6 +584,7 @@ class CreditRequestServiceTest {
         assertEquals("analista", rejected.getRejectedBy());
         assertTrue(rejected.getRejectedAt() != null);
         assertEquals("Información incompleta", rejected.getRejectionReason());
+        verify(creditMetrics).rejected();
     }
 
     @Test
@@ -524,11 +700,11 @@ class CreditRequestServiceTest {
     }
 
     private void stubApprovedRisk() {
-        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "STANDARD", 8L));
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(1L, "STANDARD", 8L, java.time.LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
         when(officeDirectory.findById(8L)).thenReturn(new OfficeInfo(8L, "CENTRAL", "MEDIUM"));
         saveAssigningId(10L);
-        when(riskService.evaluate(10L, "STANDARD", new BigDecimal("4000.00"), 12))
-                .thenReturn(new RiskEvaluationSnapshot(5L, 85, "APPROVED", "LOW"));
+        when(riskService.evaluate(any(RiskEvaluationInput.class)))
+                .thenReturn(new RiskEvaluationSnapshot(5L, null, "APPROVED", "LOW", java.util.List.of(), 780, "GR2"));
         when(policyRuleClient.resolve(
                 new BigDecimal("4000.00"), "CENTRAL", "MEDIUM", "LOW"))
                 .thenReturn(rule(AmortizationMethod.GERMAN, new BigDecimal("11.5")));
@@ -595,12 +771,176 @@ class CreditRequestServiceTest {
         return credit;
     }
 
+    /** Resultado de las reglas de etapa que devuelve risks (sin roles para PASS y BLOCK). */
+    private void stage(String outcome, String... roles) {
+        org.mockito.Mockito.lenient().when(clientDirectory.findById(org.mockito.ArgumentMatchers.nullable(Long.class)))
+                .thenReturn(new ClientInfo(1L, "STANDARD", 8L, java.time.LocalDate.of(1990, 5, 17),
+                        "PERSONA_NATURAL", "1020304050"));
+        when(riskService.evaluateStage(any())).thenReturn(new com.fredy.credits_service.client.StageEvaluationResult(
+                9L, 1L, "APPROVAL", outcome, List.of(roles), 1L, 6, "GR4", 550, "x", "y", null,
+                List.of(new com.fredy.credits_service.client.StageEvaluationResult.Condition(
+                        "HIGH_GROUP", "Grupo alto", "Grupo de riesgo alto", "REQUIRE_ROLE", null,
+                        "RISK_GROUP", "Grupo", "IN", "GR4", "GR4", null))));
+    }
+
+    @Test
+    void approvalStageRuleBlocksApproval() {
+        CreditRequest credit = underReview();
+        when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("BLOCK");
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> service.approve(1L, "gerente", "GERENTE_SUCURSAL", "CENTRAL", null));
+
+        assertTrue(exception.getMessage().contains("Grupo de riesgo alto"));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void approvalStageRuleEscalatesTheRequiredRole() {
+        CreditRequest credit = underReview();
+        when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("REQUIRE_ROLE", "ANALISTA_RIESGOS");
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.approve(1L, "gerente", "GERENTE_SUCURSAL", "CENTRAL", null));
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("ANALISTA_RIESGOS"));
+
+        when(repository.save(credit)).thenReturn(credit);
+        CreditRequest approved = service.approve(1L, "analista", "ANALISTA_RIESGOS", "CENTRAL", null);
+        assertEquals(CreditStatus.APPROVED, approved.getStatus());
+        assertFalse(approved.isOverrideApplied());
+    }
+
+    @Test
+    void riskManagerOverridingStageRoleNeedsReason() {
+        CreditRequest credit = underReview();
+        when(repository.findWithInstallmentsById(1L)).thenReturn(Optional.of(credit));
+        stage("REQUIRE_ROLE", "ANALISTA_RIESGOS");
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.approve(1L, "riesgo", "GERENTE_RIESGO", "CENTRAL", null)).getStatusCode());
+    }
+
+    @Test
+    void disbursementStageRuleBlocksDisbursement() {
+        CreditRequest approved = new CreditRequest();
+        approved.setId(55L);
+        approved.setOfficeCode("CENTRAL");
+        approved.setStatus(CreditStatus.APPROVED);
+        when(repository.findWithInstallmentsById(55L)).thenReturn(Optional.of(approved));
+        stage("BLOCK");
+
+        assertThrows(IllegalStateException.class,
+                () -> service.disburse(55L, null, "cajero", "CAJERO", "CENTRAL"));
+        assertEquals(CreditStatus.APPROVED, approved.getStatus());
+    }
+
+    @Test
+    void createWithExistingIdempotencyKeyReturnsOriginalCredit() {
+        CreditRequest existing = new CreditRequest();
+        existing.setId(99L);
+        existing.setCreatedBy("asesor");
+        when(repository.findByIdempotencyKey("key-1")).thenReturn(Optional.of(existing));
+
+        CreditRequest result = service.create(
+                createRequest(null, BigDecimal.ZERO, false, false, null),
+                "asesor", "ASESOR_COMERCIAL", "CENTRAL", "key-1");
+
+        assertEquals(99L, result.getId());
+        verify(repository, never()).save(any(CreditRequest.class));
+        verifyNoInteractions(clientDirectory, riskService);
+    }
+
+    @Test
+    void createWithIdempotencyKeyFromAnotherCreatorIsRejected() {
+        CreditRequest existing = new CreditRequest();
+        existing.setId(99L);
+        existing.setCreatedBy("otro");
+        when(repository.findByIdempotencyKey("key-1")).thenReturn(Optional.of(existing));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.create(
+                        createRequest(null, BigDecimal.ZERO, false, false, null),
+                        "asesor", "ASESOR_COMERCIAL", "CENTRAL", "key-1"));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(repository, never()).save(any(CreditRequest.class));
+    }
+
+    /** Regresión defecto 1: un reintento tras un 503/arranque en frío debe devolver la misma fila. */
+    @Test
+    void createPersistsIdempotencyKeySoRetryAfterTransientFailureReturnsSameCredit() {
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(
+                1L, "STANDARD", 8L, java.time.LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
+        when(officeDirectory.findById(8L)).thenReturn(new OfficeInfo(8L, "CENTRAL", "MEDIUM"));
+        saveAssigningId(10L);
+        when(riskService.evaluate(any(RiskEvaluationInput.class)))
+                .thenThrow(new RemoteServiceException(HttpStatus.BAD_GATEWAY, "sin riesgo"));
+
+        assertThrows(RemoteServiceException.class,
+                () -> service.create(
+                        createRequest(null, BigDecimal.ZERO, false, false, null),
+                        "asesor", "ASESOR_COMERCIAL", "CENTRAL", "cold-start-key"));
+
+        ArgumentCaptor<CreditRequest> saved = ArgumentCaptor.forClass(CreditRequest.class);
+        verify(repository).save(saved.capture());
+        assertEquals(10L, saved.getValue().getId());
+        assertEquals(CreditStatus.PENDING_RISK, saved.getValue().getStatus());
+        assertEquals("cold-start-key", saved.getValue().getIdempotencyKey(),
+                "la clave debe persistirse antes de evaluar el riesgo para que el reintento sea seguro");
+
+        when(repository.findByIdempotencyKey("cold-start-key"))
+                .thenReturn(Optional.of(saved.getValue()));
+
+        CreditRequest retried = service.create(
+                createRequest(null, BigDecimal.ZERO, false, false, null),
+                "asesor", "ASESOR_COMERCIAL", "CENTRAL", "cold-start-key");
+
+        assertEquals(10L, retried.getId());
+        verify(repository, times(1)).save(any(CreditRequest.class));
+    }
+
+    /** Regresión defecto 2: una clave duplicada concurrente no debe crear una segunda fila. */
+    @Test
+    void createPropagatesUniqueConstraintViolationInsteadOfSavingDuplicate() {
+        when(clientDirectory.findById(1L)).thenReturn(new ClientInfo(
+                1L, "STANDARD", 8L, java.time.LocalDate.of(1990, 5, 17), "PERSONA_NATURAL", "1020304050"));
+        when(officeDirectory.findById(8L)).thenReturn(new OfficeInfo(8L, "CENTRAL", "MEDIUM"));
+        when(repository.save(any(CreditRequest.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate idempotency_key"));
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> service.create(
+                        createRequest(null, BigDecimal.ZERO, false, false, null),
+                        "asesor", "ASESOR_COMERCIAL", "CENTRAL", "same-key"));
+
+        verify(repository, times(1)).save(any(CreditRequest.class));
+        verifyNoInteractions(riskService);
+    }
+
+    @Test
+    void repeatedDisbursementReturnsExistingWithoutSavingAgain() {
+        CreditRequest disbursed = new CreditRequest();
+        disbursed.setId(55L);
+        disbursed.setOfficeCode("CENTRAL");
+        disbursed.setStatus(CreditStatus.DISBURSED);
+        when(repository.findWithInstallmentsById(55L)).thenReturn(Optional.of(disbursed));
+
+        CreditRequest result = service.disburse(55L, null, "cajero", "CAJERO", "CENTRAL");
+
+        assertEquals(CreditStatus.DISBURSED, result.getStatus());
+        verify(repository, never()).save(any(CreditRequest.class));
+    }
+
     private CreditRequest underReview() {
         CreditRequest credit = new CreditRequest();
         credit.setRequestedAmount(new BigDecimal("4000.00"));
         credit.setTermMonths(12);
         credit.setStatus(CreditStatus.UNDER_RISK_REVIEW);
-        credit.setRiskScore(80);
+        credit.setRiskEvaluationId(5L);
+        credit.setRiskScore(780);
         credit.setRiskResult("APPROVED");
         credit.setClientRiskLevel("LOW");
         credit.setOfficeCode("CENTRAL");

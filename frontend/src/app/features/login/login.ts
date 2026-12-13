@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
 import { apiErrorMessage } from '../../core/api-error';
 import { AuthSession } from '../../core/auth/auth-session.service';
+import { homePath } from '../../core/capabilities';
 import { AppConfigService } from '../../core/config/app-config.service';
 import { ROLE_LABELS } from '../../core/labels';
 import { ROLES, Role } from '../../core/models/models';
@@ -80,6 +81,8 @@ export class Login {
 
   private returnUrl(): string {
     const requested = this.route.snapshot.queryParamMap.get('returnUrl');
-    return requested?.startsWith('/') && !requested.startsWith('//') ? requested : '/credits';
+    return requested?.startsWith('/') && !requested.startsWith('//')
+      ? requested
+      : homePath(this.auth.role());
   }
 }

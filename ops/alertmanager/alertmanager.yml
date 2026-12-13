@@ -1,0 +1,13 @@
+route:
+  receiver: default
+  group_by: [alertname, application]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: default
+    # Configurar un webhook, correo o Slack real antes de usar en beta.
+    webhook_configs:
+      - url: http://host.docker.internal:5001/alerts
+        send_resolved: true

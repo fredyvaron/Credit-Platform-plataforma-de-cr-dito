@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -17,9 +17,9 @@ services:
     environment:
       POSTGRES_DB: credit_auth
       POSTGRES_USER: auth_user
-      POSTGRES_PASSWORD: auth_pass
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD must be set}
     ports:
-      - "5438:5432"
+      - "127.0.0.1:5438:5432"
     volumes:
       - auth_data:/var/lib/postgresql
     healthcheck:
@@ -34,9 +34,9 @@ services:
     environment:
       POSTGRES_DB: credit_clients
       POSTGRES_USER: clients_user
-      POSTGRES_PASSWORD: clients_pass
+      POSTGRES_PASSWORD: ${CLIENTS_DB_PASSWORD:?CLIENTS_DB_PASSWORD must be set}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - clients_data:/var/lib/postgresql
     healthcheck:
@@ -51,9 +51,9 @@ services:
     environment:
       POSTGRES_DB: credit_employees
       POSTGRES_USER: employees_user
-      POSTGRES_PASSWORD: employees_pass
+      POSTGRES_PASSWORD: ${EMPLOYEES_DB_PASSWORD:?EMPLOYEES_DB_PASSWORD must be set}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - employees_data:/var/lib/postgresql
     healthcheck:
@@ -68,9 +68,9 @@ services:
     environment:
       POSTGRES_DB: credit_policies
       POSTGRES_USER: policies_user
-      POSTGRES_PASSWORD: policies_pass
+      POSTGRES_PASSWORD: ${POLICIES_DB_PASSWORD:?POLICIES_DB_PASSWORD must be set}
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - policies_data:/var/lib/postgresql
     healthcheck:
@@ -85,9 +85,9 @@ services:
     environment:
       POSTGRES_DB: credit_risks
       POSTGRES_USER: risks_user
-      POSTGRES_PASSWORD: risks_pass
+      POSTGRES_PASSWORD: ${RISKS_DB_PASSWORD:?RISKS_DB_PASSWORD must be set}
     ports:
-      - "5436:5432"
+      - "127.0.0.1:5436:5432"
     volumes:
       - risks_data:/var/lib/postgresql
     healthcheck:
@@ -102,9 +102,9 @@ services:
     environment:
       POSTGRES_DB: credit_credits
       POSTGRES_USER: credits_user
-      POSTGRES_PASSWORD: credits_pass
+      POSTGRES_PASSWORD: ${CREDITS_DB_PASSWORD:?CREDITS_DB_PASSWORD must be set}
     ports:
-      - "5437:5432"
+      - "127.0.0.1:5437:5432"
     volumes:
       - credits_data:/var/lib/postgresql
     healthcheck:
@@ -119,9 +119,9 @@ services:
     environment:
       POSTGRES_DB: credit_offices
       POSTGRES_USER: offices_user
-      POSTGRES_PASSWORD: offices_pass
+      POSTGRES_PASSWORD: ${OFFICES_DB_PASSWORD:?OFFICES_DB_PASSWORD must be set}
     ports:
-      - "5439:5432"
+      - "127.0.0.1:5439:5432"
     volumes:
       - offices_data:/var/lib/postgresql
     healthcheck:
@@ -138,12 +138,12 @@ services:
     environment:
       OFFICES_DB_URL: jdbc:postgresql://offices-db:5432/credit_offices
       OFFICES_DB_USER: offices_user
-      OFFICES_DB_PASSWORD: offices_pass
+      OFFICES_DB_PASSWORD: ${OFFICES_DB_PASSWORD:?OFFICES_DB_PASSWORD must be set}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
-      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-demo}
+      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-default}
     ports:
-      - "8087:8087"
+      - "127.0.0.1:8087:8087"
     depends_on:
       offices-db:
         condition: service_healthy
@@ -156,13 +156,15 @@ services:
     environment:
       AUTH_DB_URL: jdbc:postgresql://auth-db:5432/credit_auth
       AUTH_DB_USER: auth_user
-      AUTH_DB_PASSWORD: auth_pass
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD must be set}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
       JWT_TTL: ${JWT_TTL:-PT1H}
-      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-demo}
+      EMPLOYEES_SERVICE_URL: http://employees-service:8083
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
+      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-default}
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       auth-db:
         condition: service_healthy
@@ -175,12 +177,12 @@ services:
     environment:
       CLIENTS_DB_URL: jdbc:postgresql://clients-db:5432/credit_clients
       CLIENTS_DB_USER: clients_user
-      CLIENTS_DB_PASSWORD: clients_pass
+      CLIENTS_DB_PASSWORD: ${CLIENTS_DB_PASSWORD:?CLIENTS_DB_PASSWORD must be set}
       OFFICES_SERVICE_URL: http://offices-service:8087
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     depends_on:
       clients-db:
         condition: service_healthy
@@ -193,12 +195,13 @@ services:
     environment:
       EMPLOYEES_DB_URL: jdbc:postgresql://employees-db:5432/credit_employees
       EMPLOYEES_DB_USER: employees_user
-      EMPLOYEES_DB_PASSWORD: employees_pass
+      EMPLOYEES_DB_PASSWORD: ${EMPLOYEES_DB_PASSWORD:?EMPLOYEES_DB_PASSWORD must be set}
       OFFICES_SERVICE_URL: http://offices-service:8087
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     depends_on:
       employees-db:
         condition: service_healthy
@@ -211,12 +214,12 @@ services:
     environment:
       POLICIES_DB_URL: jdbc:postgresql://policies-db:5432/credit_policies
       POLICIES_DB_USER: policies_user
-      POLICIES_DB_PASSWORD: policies_pass
+      POLICIES_DB_PASSWORD: ${POLICIES_DB_PASSWORD:?POLICIES_DB_PASSWORD must be set}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     depends_on:
       policies-db:
         condition: service_healthy
@@ -229,13 +232,14 @@ services:
     environment:
       RISKS_DB_URL: jdbc:postgresql://risks-db:5432/credit_risks
       RISKS_DB_USER: risks_user
-      RISKS_DB_PASSWORD: risks_pass
+      RISKS_DB_PASSWORD: ${RISKS_DB_PASSWORD:?RISKS_DB_PASSWORD must be set}
       POLICIES_SERVICE_URL: http://policies-service:8084
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
+      BUREAU_PROVIDER: ${BUREAU_PROVIDER:-simulated}
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     depends_on:
       risks-db:
         condition: service_healthy
@@ -250,7 +254,7 @@ services:
     environment:
       CREDITS_DB_URL: jdbc:postgresql://credits-db:5432/credit_credits
       CREDITS_DB_USER: credits_user
-      CREDITS_DB_PASSWORD: credits_pass
+      CREDITS_DB_PASSWORD: ${CREDITS_DB_PASSWORD:?CREDITS_DB_PASSWORD must be set}
       CLIENTS_SERVICE_URL: http://clients-service:8082
       RISKS_SERVICE_URL: http://risks-service:8085
       OFFICES_SERVICE_URL: http://offices-service:8087
@@ -263,7 +267,7 @@ services:
     volumes:
       - credits_documents_data:/var/lib/credit-documents
     ports:
-      - "8086:8086"
+      - "127.0.0.1:8086:8086"
     depends_on:
       credits-db:
         condition: service_healthy
@@ -292,7 +296,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       auth-service:
         condition: service_started
@@ -317,11 +321,45 @@ services:
     environment:
       PORT: 8088
       API_TARGET: http://gateway-service:8080
+      DEMO_AVAILABLE: ${DEMO_AVAILABLE:-false}
     ports:
-      - "8088:8088"
+      - "127.0.0.1:8088:8088"
     depends_on:
       gateway-service:
         condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: credit_prometheus
+    volumes:
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - gateway-service
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: credit_alertmanager
+    volumes:
+      - ./ops/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "127.0.0.1:9093:9093"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: credit_grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   postgres_data:
@@ -333,3 +371,5 @@ volumes:
   credits_data:
   credits_documents_data:
   offices_data:
+  prometheus_data:
+  grafana_data:

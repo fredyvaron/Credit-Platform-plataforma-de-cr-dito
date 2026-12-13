@@ -45,20 +45,8 @@
       <p class="panel-subtitle">Parámetros usados por el motor de riesgo.</p>
       <dl class="threshold-grid">
         <div class="detail-item">
-          <dt>Score mínimo</dt>
-          <dd>{{ item.minScore }}/100</dd>
-        </div>
-        <div class="detail-item">
           <dt>Monto máximo de autoaprobación</dt>
           <dd>{{ formatMoney(item.maxAmountAutoApprove) }}</dd>
-        </div>
-        <div class="detail-item">
-          <dt>Umbral de riesgo bajo</dt>
-          <dd>{{ item.lowRiskMinScore ?? 'Predeterminado' }}</dd>
-        </div>
-        <div class="detail-item">
-          <dt>Umbral de riesgo medio</dt>
-          <dd>{{ item.mediumRiskMinScore ?? 'Predeterminado' }}</dd>
         </div>
       </dl>
     </section>

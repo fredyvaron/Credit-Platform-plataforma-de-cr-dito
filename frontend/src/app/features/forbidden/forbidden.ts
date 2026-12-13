@@ -15,8 +15,7 @@ import { RouterLink } from '@angular/router';
           definitiva se valida nuevamente en el backend.
         </p>
         <div class="button-row">
-          <a mat-flat-button color="primary" routerLink="/credits">Ir a solicitudes</a>
-          <a mat-stroked-button routerLink="/">Volver al inicio</a>
+          <a mat-flat-button color="primary" routerLink="/">Volver al inicio</a>
         </div>
       </div>
     </section>

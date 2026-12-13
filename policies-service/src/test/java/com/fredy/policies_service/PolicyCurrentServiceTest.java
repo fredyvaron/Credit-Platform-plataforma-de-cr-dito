@@ -30,8 +30,14 @@ class PolicyCurrentServiceTest {
 
     private final RiskPolicyRepository repository = mock(RiskPolicyRepository.class);
     private final PolicyAuditRepository auditRepository = mock(PolicyAuditRepository.class);
+    private final com.fredy.policies_service.repository.PolicyVariableRepository variableRepository =
+            mock(com.fredy.policies_service.repository.PolicyVariableRepository.class);
+    private final com.fredy.policies_service.service.MinimumWageService minimumWageService =
+            mock(com.fredy.policies_service.service.MinimumWageService.class);
     private final RiskPolicyService service =
-            new RiskPolicyService(repository, auditRepository);
+            new RiskPolicyService(repository, auditRepository, minimumWageService,
+                    new com.fredy.policies_service.service.PolicyRuleFactory(variableRepository), variableRepository,
+                    mock(com.fredy.policies_service.service.RiskGroupService.class));
 
     @Test
     void creatingCurrentPolicyRequiresCatchAllRule() {
@@ -49,6 +55,8 @@ class PolicyCurrentServiceTest {
     @Test
     void createsFirstCurrentPolicyWithRevisionOne() {
         when(repository.findFirstByActiveTrueOrderByIdDesc()).thenReturn(Optional.empty());
+        when(variableRepository.findAll()).thenReturn(PolicyRulesTest.catalog());
+        when(minimumWageService.currentBaseSalary()).thenReturn(new BigDecimal("1750905.00"));
         when(repository.saveAndFlush(any(RiskPolicy.class)))
                 .thenAnswer(invocation -> {
                     RiskPolicy saved = invocation.getArgument(0);
@@ -69,7 +77,10 @@ class PolicyCurrentServiceTest {
         assertEquals("Política inicial", saved.getPolicyName());
         assertEquals("Carga inicial", saved.getChangeReason());
         assertEquals(2, saved.getApprovalRules().size());
+        assertEquals(java.util.List.of("AGE_MIN_18", "GR_LOW_INCOME"),
+                saved.getRules().stream().map(com.fredy.policies_service.entity.PolicyRule::getCode).toList());
         assertNotNull(saved.getUpdatedAt());
+        assertEquals(new BigDecimal("1750905.00"), saved.getMinimumMonthlyIncome());
 
         ArgumentCaptor<PolicyAuditEvent> audit = ArgumentCaptor.forClass(PolicyAuditEvent.class);
         verify(auditRepository).save(audit.capture());
@@ -79,22 +90,36 @@ class PolicyCurrentServiceTest {
     }
 
     @Test
-    void updatesCurrentPolicyInPlaceAndIncrementsRevision() {
+    void savingCreatesNewImmutableVersionAndRetiresCurrent() {
         RiskPolicy current = policy("Vigente", 3, catchAllRule());
         when(repository.findFirstByActiveTrueOrderByIdDesc()).thenReturn(Optional.of(current));
-        when(repository.saveAndFlush(current)).thenReturn(current);
+        when(repository.saveAndFlush(any(RiskPolicy.class))).thenAnswer(invocation -> {
+            RiskPolicy saved = invocation.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId(2L);
+            }
+            return saved;
+        });
 
         RiskPolicy updated = service.saveCurrent(
                 request("Vigente ajustada", List.of(catchAllRule())),
-                "gerente",
+                "gerente2",
                 "GERENTE_RIESGO");
 
-        assertEquals(1L, updated.getId());
+        assertEquals(2L, updated.getId());
         assertEquals(4, updated.getRevision());
+        assertEquals(1L, updated.getParentPolicyId());
+        assertEquals("ACTIVE", updated.getStatus());
+        assertTrue(updated.isActive());
         assertEquals("Vigente ajustada", updated.getPolicyName());
-        assertEquals("gerente", updated.getUpdatedBy());
-        assertEquals("gerente", updated.getCreatedBy());
+        assertEquals("gerente2", updated.getCreatedBy());
         assertEquals("Ajuste de umbrales", updated.getChangeReason());
+
+        assertEquals("Vigente", current.getPolicyName());
+        assertEquals(3, current.getRevision());
+        assertEquals("RETIRED", current.getStatus());
+        assertNotNull(current.getRetiredAt());
+        assertTrue(!current.isActive());
 
         ArgumentCaptor<PolicyAuditEvent> audit = ArgumentCaptor.forClass(PolicyAuditEvent.class);
         verify(auditRepository).save(audit.capture());
@@ -144,7 +169,21 @@ class PolicyCurrentServiceTest {
         when(auditRepository.findByPolicyIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of());
 
         assertTrue(service.auditCurrent().isEmpty());
-        verify(auditRepository).findByPolicyIdOrderByCreatedAtAscIdAsc(1L);
+        verify(auditRepository).findAllByOrderByCreatedAtAscIdAsc();
+    }
+
+    @Test
+    void defaultMinimumIncomeFailsWhenNoMinimumWageIsRegistered() {
+        when(repository.findFirstByActiveTrueOrderByIdDesc()).thenReturn(Optional.empty());
+        when(minimumWageService.currentBaseSalary()).thenThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, "No hay un salario mínimo activo registrado para 2026"));
+
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.saveCurrent(
+                        request("Sin salario", List.of(catchAllRule()), "Carga"),
+                        "gerente",
+                        "GERENTE_RIESGO"));
+        verify(repository, never()).saveAndFlush(any());
     }
 
     private PolicyRequest request(String name, List<ApprovalRuleRequest> rules) {
@@ -167,7 +206,8 @@ class PolicyCurrentServiceTest {
                 null,
                 null,
                 null,
-                reason);
+                reason,
+                null);
     }
 
     private RiskPolicy policy(String name, int revision, ApprovalRuleRequest ruleRequest) {

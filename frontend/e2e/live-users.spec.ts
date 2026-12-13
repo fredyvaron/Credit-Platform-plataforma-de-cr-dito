@@ -1,4 +1,22 @@
+import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect, request as requestFactory, test } from '@playwright/test';
+
+/**
+ * Documento único cuyo score en el buró simulado cae en [min, max]. Replica SimulatedBureauClient
+ * (SHA-256 del documento normalizado, primeros 4 bytes) para que el grupo de riesgo sea determinista.
+ */
+function documentWithBureauScore(prefix: string, min: number, max: number): string {
+  const base = prefix.replace(/[\s.-]/g, '').toUpperCase();
+  for (let n = 0; n < 100000; n++) {
+    const doc = `${base}${n}`;
+    const value = createHash('sha256').update(doc).digest().readUInt32BE(0);
+    const score = value % 20 === 0 ? 0 : 150 + (value % 850);
+    if (score >= min && score <= max) {
+      return doc;
+    }
+  }
+  throw new Error(`No se encontró documento con score entre ${min} y ${max}`);
+}
 
 type MonitoredWindow = Window & { __cspViolations?: string[] };
 
@@ -74,7 +92,8 @@ interface Credit {
 
 interface Risk {
   creditRequestId: number;
-  score: number;
+  score: number | null;
+  manualReason?: string | null;
   result: string;
 }
 
@@ -326,7 +345,8 @@ liveDescribe('E2E real con los 8 usuarios demo', () => {
     };
     await apiCall(api, tokenRiesgo, 'PUT', '/api/policies/current', testPolicy);
 
-    const clientDocument = `E2E-${stamp}`;
+    // GR5 (401-500): riesgo alto con revisión manual en los grupos por defecto.
+    const clientDocument = documentWithBureauScore(`E2E-${stamp}`, 401, 500);
     const clientName = `Cliente E2E ${stamp}`;
     const client = await apiCall<Client>(api, tokenAsesor, 'POST', '/api/clients', {
       documentNumber: clientDocument,
@@ -334,6 +354,8 @@ liveDescribe('E2E real con los 8 usuarios demo', () => {
       email: `e2e-${stamp}@example.test`,
       phone: '3000000000',
       officeId: central.id,
+      clientType: 'PERSONA_NATURAL',
+      birthDate: '1990-05-15',
     });
 
     const createCredit = async (amount: number): Promise<Credit> => {
@@ -439,6 +461,7 @@ liveDescribe('E2E real con los 8 usuarios demo', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Número de documento').fill(document);
     await dialog.getByLabel('Nombre completo').fill(name);
+    await dialog.getByLabel('Fecha de nacimiento').fill('1990-05-15');
     await dialog.getByLabel('Correo electrónico').fill(`ui-${runId}@example.test`);
     await dialog.getByLabel('Teléfono').fill('3001112233');
     await dialog.getByRole('combobox', { name: 'Oficina' }).click();
@@ -490,18 +513,18 @@ liveDescribe('E2E real con los 8 usuarios demo', () => {
     await expect(page.getByRole('heading', { name: 'Evaluación manual de riesgo' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Solicitud' }).click();
     await page.getByRole('option', { name: new RegExp(`#${fixtures.manualCredit.id}\\b`) }).click();
-    await page.getByLabel('Score de riesgo').fill('77');
+    await page.getByLabel('Motivo de la decisión').fill('Soportes de ingreso revisados por el analista');
     await page.getByRole('button', { name: 'Registrar evaluación' }).click();
     await expect(page.getByRole('heading', { name: 'Evaluaciones de riesgo' })).toBeVisible();
     await page.getByLabel('Buscar por solicitud').fill(String(fixtures.manualCredit.id));
-    await expect(page.locator('.desktop-table').getByText('77/100')).toBeVisible();
+    await expect(page.locator('.desktop-table').getByText('Soportes de ingreso revisados por el analista')).toBeVisible();
 
     const risks = await apiCall<Risk[]>(api, tokenAnalista, 'GET', '/api/risks');
     expect(
       risks.find(
         (risk) =>
           risk.creditRequestId === fixtures.manualCredit.id &&
-          risk.score === 77 &&
+          risk.manualReason === 'Soportes de ingreso revisados por el analista' &&
           risk.result === 'MANUAL_REVIEW',
       ),
     ).toBeTruthy();

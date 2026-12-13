@@ -8,6 +8,9 @@ spring:
     gateway:
       server:
         webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 15s
           default-filters:
             - RemoveRequestHeader=X-Internal-Service-Token
           routes:
@@ -15,37 +18,89 @@ spring:
               uri: ${AUTH_SERVICE_URI:http://localhost:8081}
               predicates:
                 - Path=/api/auth/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: authService
+                    fallbackUri: forward:/fallback/auth-service
             - id: clients-service
               uri: ${CLIENTS_SERVICE_URI:http://localhost:8082}
               predicates:
                 - Path=/api/clients/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: clientsService
+                    fallbackUri: forward:/fallback/clients-service
             - id: offices-service
               uri: ${OFFICES_SERVICE_URI:http://localhost:8087}
               predicates:
                 - Path=/api/offices/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: officesService
+                    fallbackUri: forward:/fallback/offices-service
             - id: employees-service
               uri: ${EMPLOYEES_SERVICE_URI:http://localhost:8083}
               predicates:
                 - Path=/api/employees/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: employeesService
+                    fallbackUri: forward:/fallback/employees-service
             - id: policies-service
               uri: ${POLICIES_SERVICE_URI:http://localhost:8084}
               predicates:
                 - Path=/api/policies/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: policiesService
+                    fallbackUri: forward:/fallback/policies-service
             - id: risks-service
               uri: ${RISKS_SERVICE_URI:http://localhost:8085}
               predicates:
                 - Path=/api/risks/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: risksService
+                    fallbackUri: forward:/fallback/risks-service
             - id: credits-service
               uri: ${CREDITS_SERVICE_URI:http://localhost:8086}
               predicates:
                 - Path=/api/credits/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: creditsService
+                    fallbackUri: forward:/fallback/credits-service
 app:
   jwt:
     secret: ${JWT_SECRET}
     issuer: ${JWT_ISSUER:auth-service}
 
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 20
+        minimumNumberOfCalls: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true

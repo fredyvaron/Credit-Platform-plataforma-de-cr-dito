@@ -34,6 +34,7 @@ class ClientsPersistenceTest {
             Client client = new Client();
             client.setDocumentNumber(document);
             client.setFullName("Cliente Fase 2");
+            client.setBirthDate(java.time.LocalDate.of(1990, 5, 17));
             repository.saveAndFlush(client);
 
             assertTrue(repository.findAll().stream()
@@ -52,6 +53,12 @@ class ClientsPersistenceTest {
             duplicate.setDocumentNumber(document);
             duplicate.setFullName("Duplicado");
             assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(duplicate));
+
+            Client tooOld = new Client();
+            tooOld.setDocumentNumber(document + "-OLD");
+            tooOld.setFullName("Fecha inválida");
+            tooOld.setBirthDate(java.time.LocalDate.of(1899, 12, 31));
+            assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(tooOld));
         }
 
         try (ConfigurableApplicationContext second = start(false)) {
@@ -59,6 +66,9 @@ class ClientsPersistenceTest {
             ClientSegmentAuditRepository audits = second.getBean(ClientSegmentAuditRepository.class);
             assertEquals(1, repository.count());
             assertEquals(document, repository.findAll().getFirst().getDocumentNumber());
+            assertEquals(java.time.LocalDate.of(1990, 5, 17), repository.findAll().getFirst().getBirthDate());
+            assertEquals(com.fredy.clients_service.entity.ClientType.PERSONA_NATURAL,
+                    repository.findAll().getFirst().getClientType());
             assertEquals(1, audits.count());
         }
     }

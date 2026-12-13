@@ -5,7 +5,9 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "risk_policies")
@@ -52,6 +54,16 @@ public class RiskPolicy {
     @OneToMany(mappedBy = "policy", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.EAGER)
     private List<PolicyApprovalRule> approvalRules = new ArrayList<>();
+    @OneToMany(mappedBy = "policy", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.EAGER)
+    @OrderBy("position ASC")
+    private Set<PolicyRule> rules = new LinkedHashSet<>();
+    @Column(nullable = false, length = 30)
+    private String status = "ACTIVE";
+    @Column(name = "parent_policy_id")
+    private Long parentPolicyId;
+    @Column(name = "retired_at")
+    private Instant retiredAt;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -120,4 +132,16 @@ public class RiskPolicy {
     public void clearApprovalRules() {
         approvalRules.clear();
     }
+    public Set<PolicyRule> getRules() { return rules; }
+    public void addRule(PolicyRule rule) {
+        rule.setPolicy(this);
+        rule.setPosition(rules.size());
+        rules.add(rule);
+    }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public Long getParentPolicyId() { return parentPolicyId; }
+    public void setParentPolicyId(Long parentPolicyId) { this.parentPolicyId = parentPolicyId; }
+    public Instant getRetiredAt() { return retiredAt; }
+    public void setRetiredAt(Instant retiredAt) { this.retiredAt = retiredAt; }
 }

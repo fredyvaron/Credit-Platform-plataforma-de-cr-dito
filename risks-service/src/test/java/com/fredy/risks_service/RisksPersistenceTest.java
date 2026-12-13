@@ -31,7 +31,25 @@ class RisksPersistenceTest {
             evaluation.setScore(75);
             evaluation.setResult("APTO");
             evaluation.setAnalystName(analyst);
+            evaluation.setInputHash("a".repeat(64));
             repository.saveAndFlush(evaluation);
+            com.fredy.risks_service.entity.RiskEvaluationRuleResult detail =
+                    new com.fredy.risks_service.entity.RiskEvaluationRuleResult();
+            detail.setEvaluationId(evaluation.getId());
+            detail.setPosition(0);
+            detail.setRuleCode("GR_LOW_INCOME");
+            detail.setRuleName("Grupo con ingreso bajo");
+            detail.setRuleMessage("Ingreso bajo");
+            detail.setVariableCode("MONTHLY_INCOME");
+            detail.setVariableLabel("Ingreso mensual");
+            detail.setOperator("LT");
+            detail.setThreshold("1750905.00");
+            detail.setActualValue("1000000");
+            detail.setReferenceCode("MINIMUM_WAGE_BASE");
+            detail.setReferenceYear(2026);
+            detail.setMultiplier(java.math.BigDecimal.ONE);
+            first.getBean(com.fredy.risks_service.repository.RiskEvaluationRuleResultRepository.class)
+                    .saveAndFlush(detail);
 
             assertTrue(repository.findAll().stream()
                     .anyMatch(saved -> analyst.equals(saved.getAnalystName())));
@@ -47,6 +65,11 @@ class RisksPersistenceTest {
             RiskEvaluationRepository repository = second.getBean(RiskEvaluationRepository.class);
             assertEquals(1, repository.count());
             assertEquals(analyst, repository.findAll().getFirst().getAnalystName());
+            assertEquals("a".repeat(64), repository.findAll().getFirst().getInputHash());
+            assertEquals("1750905.00", second.getBean(
+                    com.fredy.risks_service.repository.RiskEvaluationRuleResultRepository.class)
+                    .findAllByEvaluationIdOrderByPositionAsc(repository.findAll().getFirst().getId())
+                    .getFirst().getThreshold());
         }
     }
 

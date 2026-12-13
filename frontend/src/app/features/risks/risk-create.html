@@ -3,7 +3,7 @@
     <div>
       <h1>Evaluación manual de riesgo</h1>
       <p>
-        Registre un score y resultado para una solicitud. Esta evaluación no aprueba ni rechaza
+        Registre la decisión y el motivo para una solicitud. Esta evaluación no aprueba ni rechaza
         automáticamente la solicitud.
       </p>
     </div>
@@ -48,29 +48,21 @@
           </mat-form-field>
 
           <mat-form-field appearance="outline">
-            <mat-label>Score de riesgo</mat-label>
-            <input
-              matInput
-              type="number"
-              inputmode="numeric"
-              min="0"
-              max="100"
-              step="1"
-              formControlName="score"
-              required
-            />
-            @if (form.controls.score.touched && form.controls.score.invalid) {
-              <mat-error>Ingrese un score entre 0 y 100.</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
             <mat-label>Resultado</mat-label>
             <mat-select formControlName="result" required>
               @for (result of results; track result[0]) {
                 <mat-option [value]="result[0]">{{ result[1] }}</mat-option>
               }
             </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Motivo de la decisión</mat-label>
+            <textarea matInput rows="3" maxlength="500" formControlName="reason" required></textarea>
+            <mat-hint align="end">{{ form.controls.reason.value.length }}/500</mat-hint>
+            @if (form.controls.reason.touched && form.controls.reason.invalid) {
+              <mat-error>Explique la decisión en 10 a 500 caracteres.</mat-error>
+            }
           </mat-form-field>
         </div>
 

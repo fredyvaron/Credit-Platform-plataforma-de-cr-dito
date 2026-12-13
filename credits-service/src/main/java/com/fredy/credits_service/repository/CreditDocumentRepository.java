@@ -10,4 +10,5 @@ import java.util.UUID;
 public interface CreditDocumentRepository extends JpaRepository<CreditDocument, UUID> {
     List<CreditDocument> findAllByCreditIdOrderByUploadedAtDesc(Long creditId);
     Optional<CreditDocument> findByIdAndCreditId(UUID id, Long creditId);
+    long countByCreditIdAndType(Long creditId, com.fredy.credits_service.entity.CreditDocumentType type);
 }

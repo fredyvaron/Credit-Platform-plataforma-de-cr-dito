@@ -4,6 +4,13 @@
       <h1>Clientes</h1>
       <p>Consulte la cartera registrada y cree clientes cuando su rol lo permita.</p>
     </div>
+    @if (canReviewIdentity()) {
+      <div class="page-actions">
+        <button mat-stroked-button type="button" [disabled]="loading()" (click)="toggleIdentityReview()">
+          {{ identityReview() ? 'Ver todos los clientes' : 'Revisar identidad pendiente' }}
+        </button>
+      </div>
+    }
     @if (canCreate()) {
       <div class="page-actions">
         <button
@@ -20,6 +27,12 @@
   </header>
 
   <div class="panel">
+    @if (identityReview()) {
+      <p role="status">
+        Personas naturales sin fecha de nacimiento: pueden ser personas jurídicas registradas antes
+        de existir el tipo de cliente. Abra cada una y corrija su identidad si corresponde.
+      </p>
+    }
     <div class="filter-row">
       <mat-form-field appearance="outline" class="wide-filter">
         <mat-label>Buscar cliente</mat-label>

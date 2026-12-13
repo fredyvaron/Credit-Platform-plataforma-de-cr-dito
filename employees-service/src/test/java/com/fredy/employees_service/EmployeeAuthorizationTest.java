@@ -29,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = {
         "app.jwt.secret=test-secret-with-at-least-thirty-two-bytes",
-        "app.jwt.issuer=auth-service"
+        "app.jwt.issuer=auth-service",
+        "app.internal.token=test-internal-token"
 })
 class EmployeeAuthorizationTest {
 

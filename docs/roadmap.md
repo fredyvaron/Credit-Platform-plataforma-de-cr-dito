@@ -5,19 +5,29 @@
 La plataforma es un MVP funcional y reproducible en local:
 
 - Ocho servicios backend con PostgreSQL propio y Liquibase.
-- Gateway con JWT y `X-Correlation-Id`.
-- Flujo completo de crédito: creación, riesgo, regla de aprobación, rechazo y desembolso.
+- Gateway con JWT, `X-Correlation-Id`, timeouts, circuit breakers por ruta y
+  `X-Internal-Service-Token` para llamadas servicio a servicio.
+- Flujo completo de crédito: creación idempotente, riesgo, regla de aprobación, rechazo y
+  desembolso.
 - Backend financiero: tasas por riesgo, métodos Francés/Alemán/Americano y cronograma
   persistido con previsualización al crear y congelación al aprobar.
 - Frontend Angular con modo demo, CSP y comprobante PDF. Permite elegir método al crear y
   muestra condiciones, totales y cronograma en el detalle; el PDF incluye el plan de pagos.
-- Docker Compose con healthchecks.
-- Pruebas backend por servicio.
+- Docker Compose con healthchecks, puertos de aplicación atados a `127.0.0.1` y secretos en
+  `.env.local`.
+- Ciclo de vida de usuario: cambio obligatorio de contraseña, bloqueo por intentos y
+  `token_version`.
+- Alcance por oficina en clientes y créditos.
+- Observabilidad: `/actuator/prometheus` por servicio, métricas de negocio
+  `credits_requests_*` y `risk_evaluations`, Prometheus, Grafana y Alertmanager.
+- Pruebas backend por servicio (285 pruebas), E2E de API y pruebas de carga k6 (humo, carga,
+  escritura y estrés).
 - Frontend: 26 pruebas unitarias, 7 E2E demo y 8 E2E live contra el stack.
 - Scripts de entorno, arranque y sincronización de contraseña demo sin imprimir secretos.
 
-No es un despliegue productivo. Faltan contratos formales, resiliencia, observabilidad,
-seguridad de infraestructura y automatización de entrega.
+Estado beta: funcional y validado en local. No es un despliegue productivo: faltan TLS,
+gestión de secretos de producción, rate limiting, contratos OpenAPI, CI/CD y automatización
+de entrega.
 
 ## Criterios
 
@@ -160,15 +170,16 @@ tener criterio de aceptación, pruebas y responsable.
 
 ## Próximo corte recomendado
 
-La experiencia financiera ya está implementada: selector de método, detalle con cronograma
-y totales, PDF con plan de pagos y E2E live del flujo financiero. El siguiente corte es de
-confiabilidad:
+Las fases A–F y la observabilidad están implementadas y validadas en local (285 pruebas
+backend, E2E de API y k6). El siguiente corte es de endurecimiento para GA:
 
-1. Eliminar `GERENTE_SUSCURSAL`.
-2. Estandarizar errores y `404`.
-3. Añadir timeouts a los `RestClient`.
-4. Incorporar pruebas de los casos anteriores.
-5. Documentar las decisiones de alcance de oficina y auditoría.
+1. Eliminar el rol residual `GERENTE_SUSCURSAL` y estandarizar el contrato de errores.
+2. Precalentar el servicio tras el despliegue y añadir reintento con backoff en el cliente
+   (el `response-timeout` del gateway ya se amplió a `15s`; ver deuda técnica: `503`
+   transitorio en el primer request tras un reinicio).
+3. Añadir OpenAPI y pruebas de contrato entre servicios y frontend.
+4. Incorporar Testcontainers y CI/CD con migraciones y carga en el pipeline.
+5. Documentar retención/auditoría y decisiones de alcance de oficina.
 
 El alcance completo y lo que requiere decisiones externas está en
 [Deuda técnica](technical-debt.md).

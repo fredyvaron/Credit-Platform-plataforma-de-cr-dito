@@ -32,6 +32,28 @@ public class PolicyClient {
                 .build();
     }
 
+    public PolicyRulesSnapshot findActiveRules() {
+        try {
+            PolicyRulesSnapshot snapshot = restClient.get()
+                    .uri("/api/policies/active/rules")
+                    .retrieve()
+                    .body(PolicyRulesSnapshot.class);
+            if (snapshot == null) {
+                throw new RemoteServiceException(HttpStatus.BAD_GATEWAY, "Respuesta vacía de policies-service");
+            }
+            return snapshot;
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new RemoteServiceException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "No hay una política de riesgo vigente");
+        } catch (HttpClientErrorException.Conflict exception) {
+            throw new RemoteServiceException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "No hay un salario mínimo activo para resolver las reglas");
+        } catch (RestClientException exception) {
+            throw new RemoteServiceException(
+                    HttpStatus.BAD_GATEWAY, "No se pudo consultar las reglas en policies-service");
+        }
+    }
+
     public PolicySnapshot findActivePolicy() {
         try {
             return restClient.get()

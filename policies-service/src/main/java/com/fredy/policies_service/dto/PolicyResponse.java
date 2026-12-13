@@ -27,7 +27,8 @@ public record PolicyResponse(
         String updatedBy,
         Instant updatedAt,
         String changeReason,
-        List<ApprovalRuleResponse> approvalRules) {
+        List<ApprovalRuleResponse> approvalRules,
+        List<PolicyRuleResponse> rules) {
 
     public static PolicyResponse from(RiskPolicy policy) {
         return new PolicyResponse(
@@ -50,6 +51,7 @@ public record PolicyResponse(
                 policy.getUpdatedBy(),
                 policy.getUpdatedAt(),
                 policy.getChangeReason(),
-                policy.getApprovalRules().stream().map(ApprovalRuleResponse::from).toList());
+                policy.getApprovalRules().stream().map(ApprovalRuleResponse::from).toList(),
+                policy.getRules().stream().map(PolicyRuleResponse::from).toList());
     }
 }

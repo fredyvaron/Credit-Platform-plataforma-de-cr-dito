@@ -4,10 +4,13 @@ import { Observable } from 'rxjs';
 import { AuthSession } from '../../core/auth/auth-session.service';
 import { AppConfigService } from '../../core/config/app-config.service';
 import { DemoStore } from '../../core/demo/demo-store.service';
-import { demoResponse } from '../../core/demo/demo-response';
+import { demoResponse, demoUnavailable } from '../../core/demo/demo-response';
 import {
   Client,
   ClientContactRequest,
+  ClientIdentityAudit,
+  ClientIdentityRequest,
+  ClientOfficeAudit,
   ClientRequest,
   ClientSegmentAuditEvent,
   ClientSegmentRequest,
@@ -56,6 +59,15 @@ export class ClientsApi {
     return this.http.put<Client>(this.config.apiUrl(`/clients/${id}/contact`), request);
   }
 
+  registerBirthDate(id: number, birthDate: string): Observable<Client> {
+    if (this.session.isDemo()) {
+      return demoResponse(() =>
+        this.demo.registerClientBirthDate(id, birthDate, this.session.requireSession()),
+      );
+    }
+    return this.http.put<Client>(this.config.apiUrl(`/clients/${id}/birth-date`), { birthDate });
+  }
+
   updateSegment(id: number, request: ClientSegmentRequest): Observable<Client> {
     if (this.session.isDemo()) {
       return demoResponse(() =>
@@ -74,5 +86,40 @@ export class ClientsApi {
     return this.http.get<ClientSegmentAuditEvent[]>(
       this.config.apiUrl(`/clients/${id}/segment/audit`),
     );
+  }
+
+  correctIdentity(id: number, request: ClientIdentityRequest): Observable<Client> {
+    if (this.session.isDemo()) {
+      return demoUnavailable();
+    }
+    return this.http.patch<Client>(this.config.apiUrl(`/clients/${id}/identity`), request);
+  }
+
+  identityHistory(id: number): Observable<ClientIdentityAudit[]> {
+    if (this.session.isDemo()) {
+      return demoResponse(() => []);
+    }
+    return this.http.get<ClientIdentityAudit[]>(this.config.apiUrl(`/clients/${id}/identity/audit`));
+  }
+
+  identityReviewCandidates(): Observable<Client[]> {
+    if (this.session.isDemo()) {
+      return demoUnavailable();
+    }
+    return this.http.get<Client[]>(this.config.apiUrl('/clients/identity/review-candidates'));
+  }
+
+  changeOffice(id: number, officeId: number, reason: string): Observable<Client> {
+    if (this.session.isDemo()) {
+      return demoUnavailable();
+    }
+    return this.http.patch<Client>(this.config.apiUrl(`/clients/${id}/office`), { officeId, reason });
+  }
+
+  officeHistory(id: number): Observable<ClientOfficeAudit[]> {
+    if (this.session.isDemo()) {
+      return demoResponse(() => []);
+    }
+    return this.http.get<ClientOfficeAudit[]>(this.config.apiUrl(`/clients/${id}/office/audit`));
   }
 }

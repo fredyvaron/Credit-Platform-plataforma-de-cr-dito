@@ -14,15 +14,20 @@ import {
   canDisburse,
   canManageCoDebtor,
   canReject,
+  canResubmitRisk,
   canRetryRisk,
   canReviewCreditCompliance,
   can,
+  hasRiskEvaluationDetail,
 } from '../../core/capabilities';
 import { ConfirmDialog, ConfirmDialogData } from '../../core/ui/confirm-dialog';
 import { OverrideDialog, OverrideDialogData } from '../../core/ui/override-dialog';
 import { CoDebtorDialog } from '../../core/ui/co-debtor-dialog';
 import { ComplianceReviewDialog } from '../../core/ui/compliance-review-dialog';
 import { RejectCreditDialog } from '../../core/ui/reject-credit-dialog';
+import { CorrectCreditDialog } from '../../core/ui/correct-credit-dialog';
+import { StageEvaluationsDialog } from '../../core/ui/stage-evaluations-dialog';
+import { RiskEvaluationDialog } from '../../core/ui/risk-evaluation-dialog';
 import { formatCalendarDate, formatDate, formatMoney } from '../../core/format';
 import {
   AMORTIZATION_METHOD_LABELS,
@@ -41,6 +46,7 @@ import {
   CreditDocumentType,
   CoDebtorRequest,
   ComplianceReviewRequest,
+  CorrectCreditRequest,
   DisbursementRequest,
 } from '../../core/models/models';
 import { ReceiptService } from '../receipt/receipt';
@@ -115,6 +121,8 @@ export class CreditDetail implements OnInit {
         disbursementReceipt: false,
         coDebtor: false,
         compliance: false,
+        resubmit: false,
+        evaluationDetail: false,
       };
     }
     return {
@@ -127,6 +135,8 @@ export class CreditDetail implements OnInit {
       disbursementReceipt: credit.status === 'DISBURSED',
       coDebtor: canManageCoDebtor(credit, session),
       compliance: canReviewCreditCompliance(credit, session),
+      resubmit: canResubmitRisk(credit, session),
+      evaluationDetail: hasRiskEvaluationDetail(credit),
     };
   });
 
@@ -269,6 +279,62 @@ export class CreditDetail implements OnInit {
       },
       () => this.run(this.creditsApi.retryRisk(credit.id), 'Evaluación de riesgo reintentada.'),
     );
+  }
+
+  openStageEvaluations(): void {
+    const credit = this.credit();
+    if (!credit) {
+      return;
+    }
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.creditsApi.stageEvaluations(credit.id).subscribe({
+      next: (evaluations) => {
+        this.busy.set(false);
+        this.dialog.open(StageEvaluationsDialog, { data: evaluations, width: '680px', maxWidth: '94vw' });
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.actionError.set(apiErrorMessage(error));
+      },
+    });
+  }
+
+  openEvaluationDetail(): void {
+    const credit = this.credit();
+    if (!credit || !this.actions().evaluationDetail) {
+      return;
+    }
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.creditsApi.riskEvaluation(credit.id).subscribe({
+      next: (detail) => {
+        this.busy.set(false);
+        this.dialog.open(RiskEvaluationDialog, { data: detail, width: '640px', maxWidth: '94vw' });
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.actionError.set(apiErrorMessage(error));
+      },
+    });
+  }
+
+  openCorrectionDialog(): void {
+    const credit = this.credit();
+    if (!credit || !this.actions().resubmit) {
+      return;
+    }
+    this.dialog
+      .open(CorrectCreditDialog, { data: credit, width: '640px', maxWidth: '94vw' })
+      .afterClosed()
+      .subscribe((request: CorrectCreditRequest | null | undefined) => {
+        if (request) {
+          this.run(
+            this.creditsApi.resubmitRisk(credit.id, request),
+            'Solicitud corregida y reenviada a evaluación de riesgo.',
+          );
+        }
+      });
   }
 
   openCoDebtorDialog(): void {

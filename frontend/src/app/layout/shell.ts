@@ -50,6 +50,15 @@ export class Shell {
   readonly navItems = computed(() => {
     const role = this.session()?.role;
     return this.allNavItems.filter((item) => {
+      if (item.path === '/credits') {
+        return can(role, 'credits:read');
+      }
+      if (item.path === '/clients') {
+        return can(role, 'clients:read');
+      }
+      if (item.path === '/risks') {
+        return can(role, 'risks:read');
+      }
       if (item.path === '/policies') {
         return can(role, 'policies:read');
       }

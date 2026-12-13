@@ -51,3 +51,315 @@ databaseChangeLog:
             constraintName: uk_risk_evaluations_key
         - sql:
             sql: ALTER TABLE risk_evaluations ADD CONSTRAINT ck_risk_evaluations_level CHECK (risk_level IS NULL OR risk_level IN ('LOW', 'MEDIUM', 'HIGH'))
+
+  - changeSet:
+      id: 003-add-evaluation-input-hash
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: risk_evaluations
+            columns:
+              - column:
+                  name: input_hash
+                  type: VARCHAR(64)
+
+  - changeSet:
+      id: 004-policy-evaluation-details
+      author: fredy
+      changes:
+        - addColumn:
+            tableName: risk_evaluations
+            columns:
+              - column:
+                  name: policy_id
+                  type: BIGINT
+              - column:
+                  name: policy_revision
+                  type: INTEGER
+              - column:
+                  name: bureau_score
+                  type: INTEGER
+              - column:
+                  name: bureau_source
+                  type: VARCHAR(20)
+              - column:
+                  name: risk_group
+                  type: VARCHAR(10)
+              - column:
+                  name: applicant_age
+                  type: INTEGER
+              - column:
+                  name: evaluated_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - sql:
+            sql: ALTER TABLE risk_evaluations ADD CONSTRAINT ck_risk_evaluations_bureau_score CHECK (bureau_score IS NULL OR bureau_score BETWEEN 0 AND 999)
+        - createIndex:
+            tableName: risk_evaluations
+            indexName: ix_risk_evaluations_credit
+            columns:
+              - column:
+                  name: credit_request_id
+        - createTable:
+            tableName: risk_evaluation_rule_results
+            remarks: Copia fija de cada condición de las reglas incumplidas; no referencia la política para que cambios futuros no alteren la historia.
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: evaluation_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_rule_results_evaluation
+                    references: risk_evaluations(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_code
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_message
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: variable_code
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: variable_label
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: operator
+                  type: VARCHAR(5)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: threshold
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: actual_value
+                  type: VARCHAR(100)
+              - column:
+                  name: reference_code
+                  type: VARCHAR(40)
+              - column:
+                  name: reference_year
+                  type: INTEGER
+              - column:
+                  name: multiplier
+                  type: NUMERIC(9,4)
+        - createIndex:
+            tableName: risk_evaluation_rule_results
+            indexName: ix_rule_results_evaluation
+            columns:
+              - column:
+                  name: evaluation_id
+
+  - changeSet:
+      id: 005-automatic-evaluation-without-internal-score
+      author: fredy
+      comment: Las evaluaciones automáticas ya no calculan puntaje interno; solo las manuales lo registran.
+      changes:
+        - dropNotNullConstraint:
+            tableName: risk_evaluations
+            columnName: score
+            columnDataType: INTEGER
+
+  - changeSet:
+      id: 006-stage-rules-and-stage-evaluations
+      author: fredy
+      comment: Operadores nuevos (BETWEEN, NOT_IN), acción de la regla, comparación entre variables y evaluaciones de aprobación y desembolso.
+      changes:
+        - modifyDataType:
+            tableName: risk_evaluation_rule_results
+            columnName: operator
+            newDataType: VARCHAR(10)
+        - addColumn:
+            tableName: risk_evaluation_rule_results
+            columns:
+              - column:
+                  name: rule_action
+                  type: VARCHAR(30)
+              - column:
+                  name: compare_variable_code
+                  type: VARCHAR(40)
+        - createTable:
+            tableName: stage_evaluations
+            remarks: Evaluación de las reglas de aprobación o desembolso de una solicitud.
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: credit_request_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stage
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: outcome
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: required_roles
+                  type: VARCHAR(500)
+              - column:
+                  name: policy_id
+                  type: BIGINT
+              - column:
+                  name: policy_revision
+                  type: INTEGER
+              - column:
+                  name: risk_group
+                  type: VARCHAR(10)
+              - column:
+                  name: bureau_score
+                  type: INTEGER
+              - column:
+                  name: requested_by
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: requested_role
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: evaluated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: >-
+              ALTER TABLE stage_evaluations
+              ADD CONSTRAINT ck_stage_evaluations_stage CHECK (stage IN ('APPROVAL', 'DISBURSEMENT')),
+              ADD CONSTRAINT ck_stage_evaluations_outcome CHECK (outcome IN ('PASS', 'BLOCK', 'REQUIRE_ROLE'))
+        - createIndex:
+            tableName: stage_evaluations
+            indexName: ix_stage_evaluations_credit
+            columns:
+              - column:
+                  name: credit_request_id
+        - createTable:
+            tableName: stage_evaluation_results
+            remarks: Copia fija de cada condición de las reglas de etapa que se dispararon.
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: stage_evaluation_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_stage_results_evaluation
+                    references: stage_evaluations(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_code
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_message
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rule_action
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: required_role
+                  type: VARCHAR(40)
+              - column:
+                  name: variable_code
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: variable_label
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: operator
+                  type: VARCHAR(10)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: threshold
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: actual_value
+                  type: VARCHAR(100)
+              - column:
+                  name: compare_variable_code
+                  type: VARCHAR(40)
+        - createIndex:
+            tableName: stage_evaluation_results
+            indexName: ix_stage_results_evaluation
+            columns:
+              - column:
+                  name: stage_evaluation_id
+
+  - changeSet:
+      id: 007-manual-evaluation-reason
+      author: fredy
+      comment: La evaluación manual registra decisión y motivo; el puntaje 0-100 deja de capturarse.
+      changes:
+        - addColumn:
+            tableName: risk_evaluations
+            columns:
+              - column:
+                  name: manual_reason
+                  type: VARCHAR(500)

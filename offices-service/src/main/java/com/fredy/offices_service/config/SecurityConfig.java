@@ -58,7 +58,7 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/prometheus", "/error", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/offices/organization-profile")
                         .hasAnyAuthority("GERENTE_RIESGO", "GERENTE_SUCURSAL")
                         .requestMatchers(HttpMethod.POST, "/api/offices").hasAuthority("GERENTE_RIESGO")

@@ -14,3 +14,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+.birth-date-alert {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-left: 4px solid #b26a00;
+  background: #fff8e1;
+  border-radius: 4px;
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.birth-date-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+}

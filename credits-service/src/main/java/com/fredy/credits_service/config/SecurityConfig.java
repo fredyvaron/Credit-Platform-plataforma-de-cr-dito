@@ -29,6 +29,20 @@ public class SecurityConfig {
             "GERENTE_RIESGO"
     };
 
+    /** Roles de negocio que pueden consultar solicitudes. ADMINISTRADOR_RRHH queda fuera a propósito. */
+    private static final String[] CREDIT_READER_ROLES = {
+            "CAJERO",
+            "ASESOR_COMERCIAL",
+            "ANALISTA_CREDITO",
+            "ANALISTA_RIESGOS",
+            "SUBGERENTE_SUCURSAL",
+            "GERENTE_SUCURSAL",
+            "DIRECTOR_SUCURSAL",
+            "GERENTE_RIESGO",
+            "AUDITOR",
+            "OFICIAL_CUMPLIMIENTO"
+    };
+
     @Bean
     SecretKey jwtSecretKey(@Value("${app.jwt.secret}") String secret) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
@@ -64,12 +78,14 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/prometheus", "/error", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/credits").hasAuthority("ASESOR_COMERCIAL")
                         .requestMatchers(HttpMethod.POST, "/api/credits/*/approve").hasAnyAuthority(APPROVER_ROLES)
                         .requestMatchers(HttpMethod.POST, "/api/credits/*/retry-risk")
                         .hasAnyAuthority("ASESOR_COMERCIAL", "GERENTE_SUCURSAL",
                                 "ANALISTA_RIESGOS", "GERENTE_RIESGO")
+                        .requestMatchers(HttpMethod.POST, "/api/credits/*/resubmit-risk")
+                        .hasAuthority("ASESOR_COMERCIAL")
                         .requestMatchers(HttpMethod.POST, "/api/credits/*/co-debtor")
                         .hasAnyAuthority("ASESOR_COMERCIAL", "ANALISTA_CREDITO")
                         .requestMatchers(HttpMethod.POST, "/api/credits/*/compliance-review")
@@ -81,7 +97,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/credits/*/disburse")
                         .hasAnyAuthority("CAJERO", "ANALISTA_CREDITO", "SUBGERENTE_SUCURSAL",
                                 "GERENTE_SUCURSAL", "DIRECTOR_SUCURSAL")
-                        .anyRequest().authenticated())
+                        .anyRequest().hasAnyAuthority(CREDIT_READER_ROLES))
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
         return http.build();

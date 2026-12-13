@@ -7,4 +7,6 @@ import java.util.Optional;
 
 public interface RiskEvaluationRepository extends JpaRepository<RiskEvaluation, Long> {
     Optional<RiskEvaluation> findByEvaluationKey(String evaluationKey);
+
+    Optional<RiskEvaluation> findFirstByCreditRequestIdAndEvaluationKeyIsNotNullOrderByIdDesc(Long creditRequestId);
 }

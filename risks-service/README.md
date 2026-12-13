@@ -26,7 +26,7 @@ La consulta a `policies-service` envia `X-Internal-Service-Token` con el valor d
 `INTERNAL_SERVICE_TOKEN`; no propaga el bearer del usuario.
 
 - `GET /api/risks`: autenticado.
-- `POST /api/risks`: `ANALISTA_RIESGOS` (registro manual).
+- `POST /api/risks`: `ANALISTA_RIESGOS` (registro manual: `creditRequestId`, `result` y `reason` obligatorio de 10 a 500 caracteres; sin puntaje).
 - `POST /api/risks/evaluate`: `ASESOR_COMERCIAL`, `ANALISTA_RIESGOS`.
 
 El resultado automatico incluye `score`, `result` (`APPROVED`, `MANUAL_REVIEW`, `REJECTED`) y `riskLevel`.

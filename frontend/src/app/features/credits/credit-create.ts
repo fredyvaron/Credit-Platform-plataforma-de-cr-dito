@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -11,9 +12,12 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { apiErrorMessage } from '../../core/api-error';
+import { seesAllOffices } from '../../core/capabilities';
+import { AuthSession } from '../../core/auth/auth-session.service';
 import { formatMoney, toApiAmount } from '../../core/format';
 import { AMORTIZATION_METHOD_LABELS } from '../../core/labels';
 import { CopAmountDirective } from '../../core/ui/cop-amount.directive';
+import { PolicyReturnChoice, PolicyReturnDialog } from '../../core/ui/policy-return-dialog';
 import { AmortizationMethod, Client, Office } from '../../core/models/models';
 import { ClientsApi } from '../clients/clients-api.service';
 import { OfficesApi } from '../../core/offices-api.service';
@@ -41,6 +45,8 @@ export class CreditCreate implements OnInit {
   private readonly clientsApi = inject(ClientsApi);
   private readonly officesApi = inject(OfficesApi);
   private readonly router = inject(Router);
+  private readonly session = inject(AuthSession);
+  private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -124,8 +130,8 @@ export class CreditCreate implements OnInit {
       offices: this.officesApi.list(),
     }).subscribe({
       next: ({ clients, offices }) => {
-        this.clients.set(clients);
         this.offices.set(offices);
+        this.clients.set(this.clientsOfUserOffice(clients, offices));
         this.loading.set(false);
       },
       error: (error: unknown) => {
@@ -187,6 +193,15 @@ export class CreditCreate implements OnInit {
       .subscribe({
         next: (credit) => {
           this.submitting.set(false);
+          if (credit.status === 'RETURNED_FOR_CORRECTION') {
+            this.dialog
+              .open(PolicyReturnDialog, { data: credit, width: '560px', maxWidth: '94vw', disableClose: true })
+              .afterClosed()
+              .subscribe((choice: PolicyReturnChoice | undefined) => {
+                void this.router.navigate(choice === 'detail' ? ['/credits', credit.id] : ['/credits']);
+              });
+            return;
+          }
           this.snackBar.open('Solicitud creada y evaluada.', 'Cerrar', {
             duration: 4000,
           });
@@ -197,6 +212,16 @@ export class CreditCreate implements OnInit {
           this.submitError.set(apiErrorMessage(error));
         },
       });
+  }
+
+  /** Un asesor de sucursal solo puede crear solicitudes para clientes de su oficina. */
+  private clientsOfUserOffice(clients: Client[], offices: Office[]): Client[] {
+    const session = this.session.session();
+    if (!session || seesAllOffices(session.role)) {
+      return clients;
+    }
+    const office = offices.find((item) => item.code === session.officeCode);
+    return office ? clients.filter((client) => client.officeId === office.id) : [];
   }
 
   private syncCoDebtorValidators(useCoDebtor: boolean): void {

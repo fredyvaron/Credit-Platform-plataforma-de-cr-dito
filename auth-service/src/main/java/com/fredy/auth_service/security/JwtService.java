@@ -26,16 +26,25 @@ public class JwtService {
         this.ttl = ttl;
     }
 
-    public String issue(String username, String role, String officeCode) {
+    public String issue(
+            String username,
+            String role,
+            String officeCode,
+            Long officeId,
+            int tokenVersion) {
         Instant now = Instant.now();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject(username)
                 .issuedAt(now)
                 .expiresAt(now.plus(ttl))
-                .claim("role", role);
+                .claim("role", role)
+                .claim("tokenVersion", tokenVersion);
         if (officeCode != null && !officeCode.isBlank()) {
             claims.claim("officeCode", officeCode);
+        }
+        if (officeId != null) {
+            claims.claim("officeId", officeId);
         }
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();

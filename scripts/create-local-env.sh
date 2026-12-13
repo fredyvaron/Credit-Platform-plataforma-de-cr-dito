@@ -33,6 +33,18 @@ fi
 if ensure_value "INTERNAL_SERVICE_TOKEN" "$(openssl rand -hex 32)"; then
   created=1
 fi
+if ensure_value "CREDITS_DATA_ENCRYPTION_KEY" "$(openssl rand -hex 32)"; then
+  created=1
+fi
+if ensure_value "GRAFANA_ADMIN_PASSWORD" "$(openssl rand -hex 24)"; then
+  created=1
+fi
+
+for db in AUTH CLIENTS EMPLOYEES POLICIES RISKS CREDITS OFFICES; do
+  if ensure_value "${db}_DB_PASSWORD" "$(openssl rand -hex 24)"; then
+    created=1
+  fi
+done
 
 if [[ "${created}" == "1" ]]; then
   echo "Credenciales locales creadas en ${ENV_FILE} (sin imprimir sus valores)."

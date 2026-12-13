@@ -1,0 +1,33 @@
+databaseChangeLog:
+  - changeSet:
+      id: 015-risk-group-level-and-decision
+      author: fredy
+      comment: >
+        La decisión deja de depender del puntaje interno: cada grupo de riesgo define el nivel de
+        riesgo (tasa y reglas de aprobación) y la decisión automática.
+      changes:
+        - addColumn:
+            tableName: risk_groups
+            columns:
+              - column:
+                  name: risk_level
+                  type: VARCHAR(10)
+                  defaultValue: HIGH
+                  constraints:
+                    nullable: false
+              - column:
+                  name: decision
+                  type: VARCHAR(20)
+                  defaultValue: MANUAL_REVIEW
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE risk_groups ADD CONSTRAINT ck_risk_groups_level CHECK (risk_level IN ('LOW', 'MEDIUM', 'HIGH'))
+        - sql:
+            sql: ALTER TABLE risk_groups ADD CONSTRAINT ck_risk_groups_decision CHECK (decision IN ('STANDARD_FLOW', 'MANUAL_REVIEW', 'REJECT'))
+        - sql:
+            sql: UPDATE risk_groups SET risk_level = 'LOW', decision = 'STANDARD_FLOW' WHERE code IN ('GR1', 'GR2')
+        - sql:
+            sql: UPDATE risk_groups SET risk_level = 'MEDIUM', decision = 'STANDARD_FLOW' WHERE code = 'GR3'
+        - sql:
+            sql: UPDATE risk_groups SET risk_level = 'HIGH', decision = 'MANUAL_REVIEW' WHERE code IN ('GR0', 'GR4', 'GR5', 'GR6', 'GR7')

@@ -24,8 +24,14 @@ class PolicyApprovalRuleServiceTest {
 
     private final RiskPolicyRepository repository = mock(RiskPolicyRepository.class);
     private final PolicyAuditRepository auditRepository = mock(PolicyAuditRepository.class);
+    private final com.fredy.policies_service.repository.PolicyVariableRepository variableRepository =
+            mock(com.fredy.policies_service.repository.PolicyVariableRepository.class);
+    private final com.fredy.policies_service.service.MinimumWageService minimumWageService =
+            mock(com.fredy.policies_service.service.MinimumWageService.class);
     private final RiskPolicyService service =
-            new RiskPolicyService(repository, auditRepository);
+            new RiskPolicyService(repository, auditRepository, minimumWageService,
+                    new com.fredy.policies_service.service.PolicyRuleFactory(variableRepository), variableRepository,
+                    mock(com.fredy.policies_service.service.RiskGroupService.class));
 
     @Test
     void selectsMostSpecificRuleByPriority() {

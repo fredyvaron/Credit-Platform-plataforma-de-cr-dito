@@ -62,8 +62,8 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/policies/active")
+                        .requestMatchers("/actuator/health", "/actuator/prometheus", "/error", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/policies/active", "/api/policies/active/rules")
                         .hasAuthority(InternalServiceAuthFilter.AUTHORITY)
                         .requestMatchers(HttpMethod.POST, "/api/policies/approval-rule")
                         .hasAuthority(InternalServiceAuthFilter.AUTHORITY)
@@ -72,6 +72,26 @@ public class SecurityConfig {
                                 "/api/policies/current/audit")
                         .hasAnyAuthority("GERENTE_RIESGO", "ANALISTA_RIESGOS", "AUDITOR")
                         .requestMatchers(HttpMethod.PUT, "/api/policies/current")
+                        .hasAuthority("GERENTE_RIESGO")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/policies/minimum-wages",
+                                "/api/policies/minimum-wages/*/audit",
+                                "/api/policies/risk-groups",
+                                "/api/policies/risk-groups/audit",
+                                "/api/policies/variables",
+                                "/api/policies/variables/*/audit")
+                        .hasAnyAuthority("GERENTE_RIESGO", "ANALISTA_RIESGOS", "AUDITOR")
+                        .requestMatchers(HttpMethod.POST, "/api/policies/variables")
+                        .hasAuthority("GERENTE_RIESGO")
+                        .requestMatchers(HttpMethod.PUT, "/api/policies/variables/*")
+                        .hasAuthority("GERENTE_RIESGO")
+                        .requestMatchers(HttpMethod.DELETE, "/api/policies/variables/*")
+                        .hasAuthority("GERENTE_RIESGO")
+                        .requestMatchers(HttpMethod.POST, "/api/policies/minimum-wages")
+                        .hasAuthority("GERENTE_RIESGO")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/policies/minimum-wages/*",
+                                "/api/policies/risk-groups")
                         .hasAuthority("GERENTE_RIESGO")
                         .requestMatchers("/api/policies/**").denyAll()
                         .anyRequest().authenticated())

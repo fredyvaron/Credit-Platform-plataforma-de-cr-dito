@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -25,9 +26,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -49,6 +52,9 @@ class GatewaySecurityTest {
 
     @LocalServerPort
     private int port;
+
+    @Value("${spring.cloud.gateway.server.webflux.httpclient.response-timeout}")
+    private Duration responseTimeout;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
@@ -75,6 +81,23 @@ class GatewaySecurityTest {
                 .build();
 
         assertEquals(200, httpClient.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+
+    /** Regresión defecto 1: el fallback debe seguir devolviendo un 503 controlado y sin token. */
+    @Test
+    void fallbackReturnsControlled503WithoutToken() throws Exception {
+        HttpResponse<String> response = get("/fallback/credits-service", null);
+
+        assertEquals(503, response.statusCode());
+        assertTrue(response.body().contains("Servicio temporalmente no disponible"));
+        assertTrue(response.body().contains("credits-service"));
+    }
+
+    /** Regresión defecto 1: el presupuesto del gateway debe tolerar la primera escritura en frío. */
+    @Test
+    void responseTimeoutToleratesSlowColdStartWrites() {
+        assertTrue(responseTimeout.compareTo(Duration.ofSeconds(10)) >= 0,
+                "response-timeout debe ser >= 10s para el arranque en frío; actual=" + responseTimeout);
     }
 
     private HttpResponse<String> get(String path, String token) throws Exception {

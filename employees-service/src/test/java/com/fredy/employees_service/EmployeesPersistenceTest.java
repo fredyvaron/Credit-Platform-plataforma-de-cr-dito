@@ -70,6 +70,7 @@ class EmployeesPersistenceTest {
                         "--spring.jpa.hibernate.ddl-auto=validate",
                         "--spring.jpa.show-sql=false",
                         "--app.jwt.secret=test-secret-with-at-least-thirty-two-bytes",
-                        "--app.jwt.issuer=auth-service");
+                        "--app.jwt.issuer=auth-service",
+                        "--app.internal.token=test-internal-token");
     }
 }

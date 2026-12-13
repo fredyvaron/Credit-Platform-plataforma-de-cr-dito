@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Credit Platform · Promo</title>
+<style>
+  :root {
+    --bg1: #070b18;
+    --bg2: #0b1626;
+    --ink: #e8eefc;
+    --muted: #93a4c4;
+    --cyan: #3fe6ff;
+    --violet: #9a7bff;
+    --green: #52f2a8;
+    --card: rgba(255, 255, 255, 0.045);
+    --stroke: rgba(140, 180, 255, 0.16);
+    --slide: 9s;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    background:
+      radial-gradient(1100px 700px at 18% -8%, rgba(63, 230, 255, 0.13), transparent 60%),
+      radial-gradient(1000px 720px at 92% 108%, rgba(154, 123, 255, 0.16), transparent 60%),
+      linear-gradient(150deg, var(--bg1), var(--bg2));
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  .stage { position: fixed; inset: 0; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: clamp(28px, 5vw, 90px);
+    opacity: 0;
+    transform: translateY(18px) scale(0.995);
+    transition: opacity 620ms ease, transform 620ms ease;
+    pointer-events: none;
+  }
+  .slide.active { opacity: 1; transform: none; pointer-events: auto; }
+
+  .center { width: min(1180px, 100%); text-align: center; }
+  .left { text-align: left; }
+
+  .eyebrow {
+    display: inline-block;
+    font-size: clamp(0.72rem, 1.1vw, 0.95rem);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: clamp(12px, 1.6vw, 22px);
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: clamp(0.72rem, 1vw, 0.9rem);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--stroke);
+    background: var(--card);
+    padding: 8px 16px;
+    border-radius: 999px;
+    margin-bottom: clamp(18px, 2.4vw, 32px);
+  }
+
+  h1 {
+    margin: 0 0 18px;
+    font-size: clamp(3rem, 8.5vw, 7.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    font-weight: 800;
+  }
+
+  h2 {
+    margin: 0 0 clamp(20px, 3vw, 40px);
+    font-size: clamp(2rem, 4.9vw, 4.2rem);
+    line-height: 1.03;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+
+  .grad {
+    background: linear-gradient(100deg, var(--cyan), var(--violet) 70%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .lead {
+    margin: 0 auto;
+    max-width: 900px;
+    font-size: clamp(1.05rem, 1.9vw, 1.65rem);
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: clamp(22px, 3vw, 40px); }
+  .chip {
+    font-size: clamp(0.8rem, 1.15vw, 1rem);
+    color: #cfe0ff;
+    border: 1px solid var(--stroke);
+    background: var(--card);
+    padding: 9px 16px;
+    border-radius: 999px;
+  }
+
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(12px, 1.6vw, 22px); margin-top: 10px; }
+  .card {
+    text-align: left;
+    background: var(--card);
+    border: 1px solid var(--stroke);
+    border-radius: 18px;
+    padding: clamp(16px, 2vw, 26px);
+  }
+  .card .k { color: var(--cyan); font-size: clamp(0.72rem, 1vw, 0.9rem); letter-spacing: 0.16em; text-transform: uppercase; }
+  .card h3 { margin: 10px 0 6px; font-size: clamp(1.05rem, 1.6vw, 1.4rem); }
+  .card p { margin: 0; color: var(--muted); font-size: clamp(0.86rem, 1.15vw, 1.02rem); line-height: 1.45; }
+
+  /* Arquitectura */
+  .arch { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 1vw, 14px); }
+  .node {
+    border: 1px solid var(--stroke);
+    background: var(--card);
+    border-radius: 14px;
+    padding: clamp(10px, 1.3vw, 16px) clamp(16px, 2.4vw, 30px);
+    font-weight: 700;
+    font-size: clamp(0.92rem, 1.35vw, 1.2rem);
+    line-height: 1.15;
+  }
+  .node small { display: block; color: var(--muted); font-weight: 500; font-size: 0.72em; margin-top: 4px; }
+  .node.gateway { border-color: rgba(63, 230, 255, 0.45); box-shadow: 0 0 42px rgba(63, 230, 255, 0.12); }
+  .arrow { color: var(--cyan); font-size: clamp(0.9rem, 1.4vw, 1.3rem); line-height: 1; }
+  .grid7 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1vw, 12px); width: 100%; }
+  .svc {
+    border: 1px solid var(--stroke);
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 12px;
+    padding: clamp(8px, 1vw, 12px) 10px;
+    font-size: clamp(0.8rem, 1.1vw, 0.98rem);
+    font-weight: 650;
+  }
+  .svc small { display: block; color: var(--muted); font-weight: 500; font-size: 0.7em; margin-top: 3px; }
+  .note { margin: clamp(14px, 2vw, 24px) auto 0; max-width: 880px; color: var(--muted); font-size: clamp(0.85rem, 1.15vw, 1.02rem); }
+
+  /* Flujo */
+  .flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(6px, 1vw, 12px); }
+  .step {
+    border: 1px solid var(--stroke);
+    background: var(--card);
+    border-radius: 13px;
+    padding: clamp(10px, 1.4vw, 18px) clamp(12px, 1.8vw, 22px);
+    font-weight: 650;
+    font-size: clamp(0.82rem, 1.2vw, 1.05rem);
+  }
+  .step.on { border-color: rgba(63, 230, 255, 0.5); color: #dff8ff; box-shadow: 0 0 34px rgba(63, 230, 255, 0.12); }
+  .sep { color: var(--muted); }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(12px, 1.6vw, 22px); }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--stroke);
+    border-radius: 18px;
+    padding: clamp(18px, 2.4vw, 32px) clamp(12px, 1.4vw, 20px);
+  }
+  .stat b { display: block; font-size: clamp(1.8rem, 3.6vw, 3.2rem); letter-spacing: -0.03em; line-height: 1; }
+  .stat.c b { color: var(--cyan); }
+  .stat.v b { color: var(--violet); }
+  .stat.g b { color: var(--green); }
+  .stat span { display: block; margin-top: 10px; color: var(--muted); font-size: clamp(0.78rem, 1.05vw, 0.95rem); }
+
+  /* Financiero */
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(12px, 1.6vw, 22px); }
+  .col { background: var(--card); border: 1px solid var(--stroke); border-radius: 18px; padding: clamp(18px, 2.2vw, 28px); text-align: left; }
+  .col h3 { margin: 0 0 8px; font-size: clamp(1.1rem, 1.7vw, 1.5rem); }
+  .col code { color: var(--cyan); font-size: clamp(0.78rem, 1.05vw, 0.95rem); word-break: break-word; }
+  .col p { color: var(--muted); margin: 10px 0 0; font-size: clamp(0.82rem, 1.1vw, 0.98rem); line-height: 1.45; }
+
+  .cta-line { margin-top: clamp(20px, 3vw, 38px); font-size: clamp(1.05rem, 1.8vw, 1.5rem); color: #cfe0ff; }
+  .stack { margin-top: clamp(14px, 2vw, 24px); color: var(--muted); font-size: clamp(0.82rem, 1.15vw, 1rem); letter-spacing: 0.04em; }
+  .disclaimer { margin-top: clamp(16px, 2.4vw, 30px); color: #6f809f; font-size: clamp(0.72rem, 0.95vw, 0.86rem); }
+
+  /* Barra de progreso */
+  .progress { position: fixed; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, 0.06); }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    animation: grow var(--slide) linear forwards;
+  }
+  @keyframes grow { from { width: 0; } to { width: 100%; } }
+  body.paused .progress-fill { animation-play-state: paused; }
+
+  .hud {
+    position: fixed;
+    right: 18px; bottom: 16px;
+    font-size: 0.72rem;
+    color: #64748b;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+  .hint {
+    position: fixed;
+    left: 18px; bottom: 14px;
+    font-size: 0.7rem;
+    color: #56657f;
+    letter-spacing: 0.04em;
+  }
+  body.hide-ui .hint { display: none; }
+
+  @media (max-width: 760px) {
+    .row, .cols, .stats, .grid7 { grid-template-columns: 1fr 1fr; }
+    .grid7 { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- 1 · Título -->
+  <section class="slide active">
+    <div class="center">
+      <span class="badge">Proyecto personal · 2026</span>
+      <h1>Credit <span class="grad">Platform</span></h1>
+      <p class="lead">Microservicios para el ciclo completo de un crédito: riesgo, políticas, aprobación y desembolso.</p>
+      <div class="chips">
+        <span class="chip">Spring Boot</span>
+        <span class="chip">PostgreSQL</span>
+        <span class="chip">Angular</span>
+        <span class="chip">Docker</span>
+        <span class="chip">Prometheus</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · Problema -->
+  <section class="slide">
+    <div class="center">
+      <span class="eyebrow">El problema</span>
+      <h2>Un crédito no es<br /><span class="grad">un formulario.</span></h2>
+      <div class="row">
+        <div class="card">
+          <div class="k">Riesgo</div>
+          <h3>Se evalúa, no se asume</h3>
+          <p>Score de buró, nivel de riesgo y reglas de política determinan el camino.</p>
+        </div>
+        <div class="card">
+          <div class="k">Control</div>
+          <h3>Roles y alcance por oficina</h3>
+          <p>La autorización vive en el backend; el cliente no decide identidad ni aprobación.</p>
+        </div>
+        <div class="card">
+          <div class="k">Trazabilidad</div>
+          <h3>Cada paso queda registrado</h3>
+          <p>Creación, corrección, aprobación, cronograma y desembolso con su actor.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · Arquitectura -->
+  <section class="slide">
+    <div class="center">
+      <span class="eyebrow">Arquitectura</span>
+      <h2>Ocho servicios, <span class="grad">una base por servicio.</span></h2>
+      <div class="arch">
+        <div class="node">Angular <small>frontend</small></div>
+        <div class="arrow">↓</div>
+        <div class="node gateway">Gateway :8080 <small>JWT · CORS · timeouts · circuit breaker</small></div>
+        <div class="arrow">↓</div>
+        <div class="grid7">
+          <div class="svc">auth <small>credit_auth</small></div>
+          <div class="svc">clients <small>credit_clients</small></div>
+          <div class="svc">employees <small>credit_employees</small></div>
+          <div class="svc">policies <small>credit_policies</small></div>
+          <div class="svc">risks <small>credit_risks</small></div>
+          <div class="svc">credits <small>credit_credits</small></div>
+          <div class="svc">offices <small>credit_offices</small></div>
+        </div>
+      </div>
+      <p class="note">Cada servicio es dueño de su PostgreSQL y de sus migraciones Liquibase. Sin consultas ni relaciones JPA entre bases.</p>
+    </div>
+  </section>
+
+  <!-- 4 · Flujo -->
+  <section class="slide">
+    <div class="center">
+      <span class="eyebrow">El flujo</span>
+      <h2>Del formulario <span class="grad">al desembolso.</span></h2>
+      <div class="flow">
+        <div class="step on">Solicitud</div><span class="sep">→</span>
+        <div class="step on">Riesgo</div><span class="sep">→</span>
+        <div class="step">Política</div><span class="sep">→</span>
+        <div class="step">Aprobación</div><span class="sep">→</span>
+        <div class="step">Cronograma</div><span class="sep">→</span>
+        <div class="step">Desembolso</div>
+      </div>
+      <p class="note">La evaluación de riesgo y la regla de aprobación se resuelven en el backend, con validación de oficina y estado en cada transición.</p>
+    </div>
+  </section>
+
+  <!-- 5 · Ingeniería -->
+  <section class="slide">
+    <div class="center">
+      <span class="eyebrow">Decisiones de ingeniería</span>
+      <h2>Que no duplique dinero<br /><span class="grad">ni falle en silencio.</span></h2>
+      <div class="row">
+        <div class="card">
+          <div class="k">Idempotencia</div>
+          <h3>Una clave, una solicitud</h3>
+          <p><code>Idempotency-Key</code> con índice único y <code>409</code> si pertenece a otro creador.</p>
+        </div>
+        <div class="card">
+          <div class="k">Seguridad</div>
+          <h3>JWT + token interno</h3>
+          <p>Autorización por rol y oficina; las llamadas entre servicios usan un token privado.</p>
+        </div>
+        <div class="card">
+          <div class="k">Resiliencia</div>
+          <h3>Fallos acotados</h3>
+          <p>Timeouts y circuit breakers por ruta, con fallback <code>503</code> controlado.</p>
+        </div>
+        <div class="card">
+          <div class="k">Observabilidad</div>
+          <h3>Métricas de negocio</h3>
+          <p>Prometheus, Grafana y alertas sobre solicitudes y evaluaciones de riesgo.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · Motor financiero -->
+  <section class="slide">
+    <div class="center">
+      <span class="eyebrow">Motor financiero</span>
+      <h2>Tres métodos, <span class="grad">un plan verificable.</span></h2>
+      <div class="cols">
+        <div class="col">
+          <h3>Francés</h3>
+          <code>cuota constante</code>
+          <p>Interés decreciente y amortización creciente sobre el saldo.</p>
+        </div>
+        <div class="col">
+          <h3>Alemán</h3>
+          <code>capital constante</code>
+          <p>Cuota decreciente; el abono a capital no cambia.</p>
+        </div>
+        <div class="col">
+          <h3>Americano</h3>
+          <code>interés periódico</code>
+          <p>Pagos de interés y capital al final del plazo.</p>
+        </div>
+      </div>
+      <p class="note">Tasas por nivel de riesgo (LOW · MEDIUM · HIGH). El cronograma se previsualiza al crear y se congela al aprobar.</p>
+    </div>
+  </section>
+
+  <!-- 7 · Evidencia -->
+  <section class="slide">
+    <div class="center">
+      <span class="eyebrow">Evidencia, no diapositivas</span>
+      <h2>Medido <span class="grad">en local.</span></h2>
+      <div class="stats">
+        <div class="stat c"><b>285</b><span>pruebas backend, 0 fallos</span></div>
+        <div class="stat v"><b>16 385</b><span>checks de carga con k6</span></div>
+        <div class="stat g"><b>0 %</b><span>errores hasta 50 VU</span></div>
+        <div class="stat"><b>≤66 ms</b><span>p95 en escritura y estrés</span></div>
+      </div>
+      <p class="note">Flujo real por el gateway: login, cliente, crédito con evaluación de riesgo e idempotencia verificada. Métricas de negocio activas en Prometheus.</p>
+    </div>
+  </section>
+
+  <!-- 8 · Cierre -->
+  <section class="slide">
+    <div class="center">
+      <span class="eyebrow">Proyecto personal</span>
+      <h1 style="font-size: clamp(2.4rem, 6vw, 5.2rem)">Diseñado como sistema,<br /><span class="grad">no como demo.</span></h1>
+      <p class="cta-line">Arquitectura, código y decisiones documentadas.</p>
+      <p class="cta-line" style="color: var(--cyan)">Hablemos de backend y sistemas distribuidos.</p>
+      <div class="stack">Spring Boot · PostgreSQL · Liquibase · Angular · Docker · Resilience4j · Micrometer · Prometheus · Grafana · k6</div>
+      <p class="disclaimer">Beta local validada. No es un despliegue productivo.</p>
+    </div>
+  </section>
+
+</div>
+
+<div class="progress"><div class="progress-fill"></div></div>
+<div class="hud"><span id="idx">1</span> / 8</div>
+<div class="hint">Espacio / → siguiente · ← anterior · P pausa · H oculta ayuda</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const fill = document.querySelector('.progress-fill');
+  const idx = document.getElementById('idx');
+  const DURATION = 9000;
+  let current = 0;
+  let paused = false;
+  let timer = null;
+
+  function restartProgress() {
+    if (!fill) return;
+    fill.style.animation = 'none';
+    void fill.offsetWidth;
+    fill.style.animation = '';
+  }
+
+  function show(n) {
+    current = (n + slides.length) % slides.length;
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
+    idx.textContent = String(current + 1);
+    restartProgress();
+  }
+
+  function schedule() {
+    if (timer) clearInterval(timer);
+    timer = setInterval(() => {
+      if (!paused) show(current + 1);
+    }, DURATION);
+  }
+
+  function manual(delta) {
+    show(current + delta);
+    schedule();
+  }
+
+  document.addEventListener('keydown', (event) => {
+    const key = event.key;
+    if (key === ' ' || key === 'ArrowRight' || key === 'PageDown') {
+      event.preventDefault();
+      manual(1);
+    } else if (key === 'ArrowLeft' || key === 'PageUp') {
+      event.preventDefault();
+      manual(-1);
+    } else if (key.toLowerCase() === 'p') {
+      paused = !paused;
+      document.body.classList.toggle('paused', paused);
+    } else if (key.toLowerCase() === 'h') {
+      document.body.classList.toggle('hide-ui');
+    }
+  });
+
+  show(0);
+  schedule();
+</script>
+</body>
+</html>

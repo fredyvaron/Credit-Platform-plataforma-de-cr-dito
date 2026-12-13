@@ -82,6 +82,8 @@ export class DemoStore {
       phone: request.phone.trim(),
       segment: 'STANDARD',
       officeId: request.officeId,
+      birthDate: request.clientType === 'PERSONA_JURIDICA' ? null : request.birthDate,
+      clientType: request.clientType,
     };
     this.clientsState.update((clients) => [client, ...clients]);
     return client;
@@ -97,6 +99,22 @@ export class DemoStore {
       email: request.email.trim(),
       phone: request.phone.trim(),
     };
+    this.replaceClient(updated);
+    return updated;
+  }
+
+  registerClientBirthDate(id: number, birthDate: string, session: Session): Client {
+    if (session.role !== 'ASESOR_COMERCIAL') {
+      throw new Error('Solo ASESOR_COMERCIAL puede registrar la fecha de nacimiento.');
+    }
+    const client = this.findClient(id);
+    if (client.clientType === 'PERSONA_JURIDICA') {
+      throw new Error('Una persona jurídica no tiene fecha de nacimiento.');
+    }
+    if (client.birthDate) {
+      throw new Error('El cliente ya tiene fecha de nacimiento registrada.');
+    }
+    const updated = { ...client, birthDate };
     this.replaceClient(updated);
     return updated;
   }
@@ -496,13 +514,14 @@ export class DemoStore {
   addManualRisk(request: ManualRiskRequest): RiskEvaluation {
     const credit = this.findCredit(request.creditRequestId);
     const policy = this.policyState();
-    const riskLevel = this.riskLevel(request.score, policy);
+    // Igual que el backend: la evaluación manual registra decisión y motivo, sin puntaje ni nivel.
     const evaluation: RiskEvaluation = {
       id: this.nextRiskId++,
       creditRequestId: credit.id,
-      score: request.score,
+      score: null,
+      manualReason: request.reason.trim(),
       result: request.result,
-      riskLevel,
+      riskLevel: null,
       policyId: policy?.id ?? null,
       policyMinScore: policy?.minScore ?? null,
       policyMaxAmountAutoApprove: policy?.maxAmountAutoApprove ?? null,

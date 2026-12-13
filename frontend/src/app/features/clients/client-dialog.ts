@@ -7,7 +7,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { apiErrorMessage } from '../../core/api-error';
-import { Client, Office } from '../../core/models/models';
+import { birthDateValidator, todayIso } from '../../core/birth-date';
+import { Client, ClientType, Office } from '../../core/models/models';
 import { ClientsApi } from './clients-api.service';
 
 export interface ClientDialogData {
@@ -42,7 +43,23 @@ export class ClientDialog {
     email: ['', [Validators.email, Validators.maxLength(255)]],
     phone: ['', [Validators.maxLength(30)]],
     officeId: this.formBuilder.control<number | null>(null, [Validators.required]),
+    clientType: this.formBuilder.nonNullable.control<ClientType>('PERSONA_NATURAL'),
+    birthDate: ['', [Validators.required, birthDateValidator]],
   });
+
+  constructor() {
+    // La fecha de nacimiento solo aplica a personas naturales.
+    this.form.controls.clientType.valueChanges.subscribe((type) => {
+      const birthDate = this.form.controls.birthDate;
+      if (type === 'PERSONA_JURIDICA') {
+        birthDate.reset('');
+        birthDate.disable();
+      } else {
+        birthDate.enable();
+      }
+    });
+  }
+  readonly maxBirthDate = todayIso();
 
   submit(): void {
     if (this.form.invalid) {
@@ -62,6 +79,8 @@ export class ClientDialog {
         email: values.email.trim(),
         phone: values.phone.trim(),
         officeId: values.officeId,
+        clientType: values.clientType,
+        birthDate: values.clientType === 'PERSONA_JURIDICA' ? null : values.birthDate,
       })
       .subscribe({
         next: (client) => {

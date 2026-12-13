@@ -23,6 +23,29 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
+        <mat-label>Tipo de cliente</mat-label>
+        <mat-select formControlName="clientType" required>
+          <mat-option value="PERSONA_NATURAL">Persona natural</mat-option>
+          <mat-option value="PERSONA_JURIDICA">Persona jurídica</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha de nacimiento</mat-label>
+        <input
+          matInput
+          type="date"
+          formControlName="birthDate"
+          min="1900-01-01"
+          [max]="maxBirthDate"
+          required
+        />
+        @if (form.controls.birthDate.touched && form.controls.birthDate.invalid) {
+          <mat-error>Ingrese una fecha de nacimiento válida y anterior a hoy.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
         <mat-label>Correo electrónico</mat-label>
         <input matInput type="email" formControlName="email" maxlength="255" />
         @if (form.controls.email.touched && form.controls.email.invalid) {

@@ -6,8 +6,12 @@ import {
   canDisburse,
   canManageCoDebtor,
   canReject,
+  canResubmitRisk,
   canRetryRisk,
+  hasRiskEvaluationDetail,
+  homePath,
   canReviewCreditCompliance,
+  canTestRules,
   canWritePolicies,
 } from './capabilities';
 import { Credit, Role, Session } from './models/models';
@@ -116,11 +120,41 @@ describe('capabilities', () => {
     expect(canRetryRisk(pending, session('ANALISTA_RIESGOS'))).toBe(true);
   });
 
+  it('lets only the creating adviser resubmit a credit returned for correction', () => {
+    const returned = credit({ status: 'RETURNED_FOR_CORRECTION' });
+    const adviser = session('ASESOR_COMERCIAL');
+    expect(canResubmitRisk({ ...returned, createdBy: adviser.username }, adviser)).toBe(true);
+    expect(canResubmitRisk({ ...returned, createdBy: 'demo.otro_asesor' }, adviser)).toBe(false);
+    expect(canResubmitRisk({ ...returned, createdBy: 'demo.gerente_riesgo' }, session('GERENTE_RIESGO'))).toBe(
+      false,
+    );
+    expect(canResubmitRisk({ ...credit(), createdBy: adviser.username }, adviser)).toBe(false);
+  });
+
+  it('shows the evaluation detail once risks answered or the credit was returned', () => {
+    expect(hasRiskEvaluationDetail(credit({ riskEvaluationId: 5 }))).toBe(true);
+    expect(hasRiskEvaluationDetail(credit({ riskEvaluationId: null, status: 'PENDING_RISK' }))).toBe(false);
+    expect(
+      hasRiskEvaluationDetail(credit({ riskEvaluationId: null, status: 'RETURNED_FOR_CORRECTION' })),
+    ).toBe(true);
+  });
+
+  it('limits identity correction to the risk manager and its history to manager and auditor', () => {
+    expect(can('GERENTE_RIESGO', 'clients:identityWrite')).toBe(true);
+    expect(can('AUDITOR', 'clients:identityWrite')).toBe(false);
+    expect(can('ASESOR_COMERCIAL', 'clients:identityWrite')).toBe(false);
+    expect(can('AUDITOR', 'clients:identityAuditRead')).toBe(true);
+    expect(can('ASESOR_COMERCIAL', 'clients:identityAuditRead')).toBe(false);
+  });
+
   it('separates policy writing from policy reading and auditing', () => {
     expect(canWritePolicies(session('GERENTE_RIESGO', 'BOG-01', true))).toBe(true);
     expect(canWritePolicies(session('GERENTE_RIESGO'))).toBe(true);
     expect(canWritePolicies(session('ANALISTA_RIESGOS'))).toBe(false);
     expect(canWritePolicies(session('GERENTE_SUCURSAL', 'BOG-01', true))).toBe(false);
+    expect(canTestRules(session('GERENTE_RIESGO'))).toBe(true);
+    expect(canTestRules(session('ANALISTA_RIESGOS'))).toBe(true);
+    expect(canTestRules(session('AUDITOR'))).toBe(false);
     expect(can('GERENTE_RIESGO', 'policies:read')).toBe(true);
     expect(can('ANALISTA_RIESGOS', 'policies:read')).toBe(true);
     expect(can('AUDITOR', 'policies:read')).toBe(true);
@@ -137,6 +171,15 @@ describe('capabilities', () => {
     expect(can(session('ANALISTA_CREDITO').role, 'risks:create')).toBe(false);
     expect(can('ANALISTA_RIESGOS', 'risks:create')).toBe(true);
     expect(can(null, 'credits:create')).toBe(false);
+  });
+
+  it('limits risk evaluation reading to the roles allowed by risks-service', () => {
+    expect(can('ANALISTA_RIESGOS', 'risks:read')).toBe(true);
+    expect(can('GERENTE_RIESGO', 'risks:read')).toBe(true);
+    expect(can('AUDITOR', 'risks:read')).toBe(true);
+    expect(can('ASESOR_COMERCIAL', 'risks:read')).toBe(false);
+    expect(can('CAJERO', 'risks:read')).toBe(false);
+    expect(can('GERENTE_SUCURSAL', 'risks:read')).toBe(false);
   });
 
   it('limits organization profile editing to risk and branch managers', () => {
@@ -157,6 +200,16 @@ describe('capabilities', () => {
     expect(can('ADMINISTRADOR_RRHH', 'employees:manage')).toBe(true);
     expect(can('ADMINISTRADOR_RRHH', 'clients:contactWrite')).toBe(false);
     expect(can('ASESOR_COMERCIAL', 'employees:manage')).toBe(false);
+  });
+
+  it('keeps human resources away from clients and credits and sends them to employees', () => {
+    expect(can('ADMINISTRADOR_RRHH', 'credits:read')).toBe(false);
+    expect(can('ADMINISTRADOR_RRHH', 'clients:read')).toBe(false);
+    expect(can('ADMINISTRADOR_RRHH', 'employees:read')).toBe(true);
+    expect(can('ADMINISTRADOR_RRHH', 'offices:read')).toBe(true);
+    expect(homePath('ADMINISTRADOR_RRHH')).toBe('/employees');
+    expect(homePath('AUDITOR')).toBe('/credits');
+    expect(homePath('CAJERO')).toBe('/credits');
   });
 
   it('limits rejection of approved credits to the risk manager', () => {

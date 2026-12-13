@@ -1,0 +1,211 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-minimum-wages
+      author: fredy
+      changes:
+        - createTable:
+            tableName: minimum_wages
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: valid_year
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_minimum_wages_year
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: base_salary
+                  type: NUMERIC(15,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: salary_with_transport
+                  type: NUMERIC(15,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_by
+                  type: VARCHAR(100)
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - sql:
+            sql: ALTER TABLE minimum_wages ADD CONSTRAINT ck_minimum_wages_year CHECK (valid_year BETWEEN 2000 AND 2100)
+        - sql:
+            sql: ALTER TABLE minimum_wages ADD CONSTRAINT ck_minimum_wages_status CHECK (status IN ('ACTIVE', 'INACTIVE'))
+        - sql:
+            sql: ALTER TABLE minimum_wages ADD CONSTRAINT ck_minimum_wages_amounts CHECK (base_salary > 0 AND salary_with_transport >= base_salary)
+        - insert:
+            tableName: minimum_wages
+            columns:
+              - column: {name: valid_year, valueNumeric: 2025}
+              - column: {name: status, value: ACTIVE}
+              - column: {name: base_salary, valueNumeric: 1423500.00}
+              - column: {name: salary_with_transport, valueNumeric: 1623500.00}
+              - column: {name: created_by, value: SYSTEM}
+              - column: {name: created_at, valueComputed: CURRENT_TIMESTAMP}
+        - insert:
+            tableName: minimum_wages
+            columns:
+              - column: {name: valid_year, valueNumeric: 2026}
+              - column: {name: status, value: ACTIVE}
+              - column: {name: base_salary, valueNumeric: 1750905.00}
+              - column: {name: salary_with_transport, valueNumeric: 2000000.00}
+              - column: {name: created_by, value: SYSTEM}
+              - column: {name: created_at, valueComputed: CURRENT_TIMESTAMP}
+
+  - changeSet:
+      id: 008-risk-groups
+      author: fredy
+      changes:
+        - createTable:
+            tableName: risk_groups
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: code
+                  type: VARCHAR(10)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_risk_groups_code
+              - column:
+                  name: name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: min_score
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_score
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_by
+                  type: VARCHAR(100)
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - sql:
+            sql: ALTER TABLE risk_groups ADD CONSTRAINT ck_risk_groups_range CHECK (min_score >= 0 AND max_score <= 999 AND min_score <= max_score)
+        - sql:
+            sql: ALTER TABLE risk_groups ADD CONSTRAINT ck_risk_groups_status CHECK (status IN ('ACTIVE', 'INACTIVE'))
+        - sql:
+            sql: >
+              INSERT INTO risk_groups (code, name, min_score, max_score, status, created_by, created_at) VALUES
+              ('GR0', 'Sin historial crediticio', 0, 0, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP),
+              ('GR1', 'Riesgo muy bajo', 851, 999, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP),
+              ('GR2', 'Riesgo bajo', 721, 850, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP),
+              ('GR3', 'Riesgo moderado', 601, 720, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP),
+              ('GR4', 'Riesgo medio', 501, 600, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP),
+              ('GR5', 'Riesgo alto', 401, 500, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP),
+              ('GR6', 'Riesgo muy alto', 301, 400, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP),
+              ('GR7', 'Riesgo crítico', 1, 300, 'ACTIVE', 'SYSTEM', CURRENT_TIMESTAMP)
+
+  - changeSet:
+      id: 009-reference-audit-events
+      author: fredy
+      changes:
+        - createTable:
+            tableName: reference_audit_events
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: entity_type
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: entity_key
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: action
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: actor
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reason
+                  type: VARCHAR(1000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: previous_value
+                  type: VARCHAR(2000)
+              - column:
+                  name: new_value
+                  type: VARCHAR(2000)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: reference_audit_events
+            indexName: ix_reference_audit_entity
+            columns:
+              - column:
+                  name: entity_type
+              - column:
+                  name: entity_key

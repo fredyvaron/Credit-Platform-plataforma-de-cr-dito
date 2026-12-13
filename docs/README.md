@@ -17,6 +17,10 @@ documentación y añadirse una prueba cuando el comportamiento sea relevante.
 - [Deuda técnica](technical-debt.md): alcance pendiente, decisiones necesarias y límites
   para no intentar todo en un solo corte.
 - [Roadmap](roadmap.md): estado actual y mejoras priorizadas.
+- [Guion de demostración](guion-demo.md): preparación, recorrido por rol y qué decir sobre
+  lo que falta.
+- [Promo para LinkedIn](promo/README.md): guion, página animada para grabar y copy de
+  publicación del proyecto personal.
 
 ## Documentación por componente
 

@@ -40,22 +40,10 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Score mínimo</mat-label>
-          <input
-            matInput
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max="100"
-            step="1"
-            formControlName="minScore"
-            required
-          />
-          @if (form.controls.minScore.touched && form.controls.minScore.invalid) {
-            <mat-error>Debe estar entre 0 y 100.</mat-error>
-          }
-        </mat-form-field>
+        <p class="full panel-subtitle">
+          El nivel de riesgo y la decisión automática ya no dependen de un puntaje interno: se
+          configuran por grupo de riesgo en “Salarios y grupos de riesgo”.
+        </p>
 
         <mat-form-field appearance="outline">
           <mat-label>Monto máximo de autoaprobación</mat-label>
@@ -73,34 +61,6 @@
           ) {
             <mat-error>Ingrese un monto mayor o igual a cero.</mat-error>
           }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Score mínimo de riesgo bajo</mat-label>
-          <input
-            matInput
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max="100"
-            step="1"
-            formControlName="lowRiskMinScore"
-            required
-          />
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Score mínimo de riesgo medio</mat-label>
-          <input
-            matInput
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max="100"
-            step="1"
-            formControlName="mediumRiskMinScore"
-            required
-          />
         </mat-form-field>
 
         <div class="full financial-divider">
