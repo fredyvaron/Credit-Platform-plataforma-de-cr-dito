@@ -5,7 +5,10 @@
 ## 1. Información general
 
 - **Título:** Credit Platform – Plataforma de solicitudes de crédito con microservicios
-- **Autor:** [COMPLETAR: Nombre completo]
+- **Autor:** Fredy Alberto Varon Guzman
+- **Repositorio:** https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito
+- **Material de entrega:** https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito/tree/main/entrega
+- **Evidencias:** https://github.com/fredyvaron/Credit-Platform-plataforma-de-cr-dito/tree/main/evidencias
 - **Correo:** f.varon@uniandes.edu.co
 - **Curso:** Bootcamp Backend con Java y Spring – Código Facilito
 - **Tipo:** Proyecto libre (backend)

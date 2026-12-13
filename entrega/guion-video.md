@@ -22,7 +22,7 @@
 ## Guion minuto a minuto
 
 ### 0:00 – 0:20 | Portada (diapositiva 1)
-> “Hola, soy [tu nombre]. Presento **Credit Platform**, mi proyecto final del bootcamp de Backend
+> “Hola, soy Fredy Alberto Varon Guzman. Presento **Credit Platform**, mi proyecto final del bootcamp de Backend
 > con Java y Spring de Código Facilito. Elegí la opción de proyecto libre: una plataforma de
 > microservicios que gestiona solicitudes de crédito de punta a punta.”
 
