@@ -91,6 +91,11 @@ resilience4j:
         failureRateThreshold: 50
         waitDurationInOpenState: 10s
         permittedNumberOfCallsInHalfOpenState: 3
+  # Mayor que response-timeout (15s); sin esto Resilience4j corta a 1s y devuelve 503.
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 16s
 
 management:
   endpoints:

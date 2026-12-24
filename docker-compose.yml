@@ -160,6 +160,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       JWT_ISSUER: ${JWT_ISSUER:-auth-service}
       JWT_TTL: ${JWT_TTL:-PT1H}
+      # Ejemplo del login en Swagger; solo demo local, no definir en produccion.
+      SMOKE_DEMO_PASSWORD: ${SMOKE_DEMO_PASSWORD:-}
       EMPLOYEES_SERVICE_URL: http://employees-service:8083
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set}
       LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-default}

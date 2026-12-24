@@ -100,6 +100,12 @@ class GatewaySecurityTest {
                 "response-timeout debe ser >= 10s para el arranque en frío; actual=" + responseTimeout);
     }
 
+    /** Regresión: el circuit breaker cortaba a 1s (valor por defecto) aunque response-timeout fuera 15s. */
+    @Test
+    void circuitBreakerWaitsForResponsesSlowerThanOneSecond() throws Exception {
+        assertEquals(200, get("/api/clients/slow", token()).statusCode());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri(path)).GET();
         if (token != null) {
@@ -131,6 +137,7 @@ class GatewaySecurityTest {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             server.createContext("/api/clients", exchange -> respond(exchange));
+            server.createContext("/api/clients/slow", exchange -> respondSlowly(exchange));
             server.createContext("/api/auth/login", exchange -> respond(exchange));
             server.start();
             return server;
@@ -145,6 +152,15 @@ class GatewaySecurityTest {
         exchange.sendResponseHeaders(200, body.length);
         exchange.getResponseBody().write(body);
         exchange.close();
+    }
+
+    private static void respondSlowly(com.sun.net.httpserver.HttpExchange exchange) throws IOException {
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        respond(exchange);
     }
 
     @AfterAll
